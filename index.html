@@ -1678,6 +1678,8 @@
     // Yayın dili ('' = tümü, 'en', 'tr') ve hakemsiz ön baskıların (preprint) dahil edilmesi
     let langFilter = ['en', 'tr'].includes(loadJSON('vibepsych_lang', '')) ? loadJSON('vibepsych_lang', '') : '';
     let includePreprints = loadJSON('vibepsych_preprint', false) === true;
+    // Tüm Alanlar seçiliyken dergi kapsamı: false = Küresel Elit Havuz (seçilmiş dergiler), true = tüm psikoloji/sinirbilim dergileri
+    let globalAllJournals = loadJSON('vibepsych_global_all', false) === true;
     // Son başarılı ana sorgu (arama kaydı için)
     let lastQuery = null;
     const SEARCH_LOG_KEY = 'vibepsych_search_log';
@@ -2238,7 +2240,8 @@
 
       const poolLabel = isFavJournalsStream
         ? `Tüm Favoriler (${favJournals.length})`
-        : (activeDomain.isGlobal ? `Küresel Elit Havuz` : `Tüm ${activeDomain.name} Q1 (${list.length})`);
+        : (activeDomain.isGlobal ? (globalAllJournals ? 'Tüm dergiler' : 'Küresel Elit Havuz') : `Tüm ${activeDomain.name} Q1 (${list.length})`);
+      const globalPools = activeDomain.isGlobal && !isFavJournalsStream;
       const selIdx = activeJournal
         ? list.findIndex(j => (j.issn && activeJournal.issn === j.issn) || activeJournal.name === j.name)
         : -1;
@@ -2261,12 +2264,20 @@
           })() : ''}
         </div>`;
 
+      const poolRow = (label, sub, all, isSel) => `
+        <button role="option" aria-selected="${isSel ? 'true' : 'false'}" onclick="selectGlobalPool(${all})"
+          class="w-full flex items-center gap-2 text-left px-2.5 py-2 rounded-lg transition ${isSel ? 'bg-[var(--bg-surface-2)]' : 'hover:bg-[var(--bg-surface-2)]'}">
+          ${isSel ? ic('check', 'w-3.5 h-3.5 text-[var(--neon-primary)] shrink-0') : '<span class="w-3.5 shrink-0"></span>'}
+          <span class="min-w-0"><span class="block truncate text-[12.5px] ${isSel ? 'title-ergonomic font-semibold' : 'text-[var(--text-body)]'}">${escapeHtml(label)}</span>
+          <span class="block truncate text-[11px] text-[var(--text-muted)]">${escapeHtml(sub)}</span></span>
+        </button>`;
+
       strip.innerHTML = `
         <button id="journalMenuBtn" onclick="toggleJournalMenu(event)" aria-haspopup="listbox" aria-expanded="false"
           class="min-w-0 max-w-full flex items-center gap-2 px-2.5 py-1 rounded-lg border transition ${activeCls}">
           ${ic(sel ? 'book-open' : 'library', 'w-3.5 h-3.5 text-[var(--neon-primary)] shrink-0')}
           <span class="truncate text-[12px] font-medium">${escapeHtml(sel ? sel.name : poolLabel)}</span>
-          <span class="num text-[11px] text-[var(--text-muted)] shrink-0">${sel ? `${selIdx + 1}/${list.length}` : `${list.length} dergi`}</span>
+          <span class="num text-[11px] text-[var(--text-muted)] shrink-0">${sel ? `${selIdx + 1}/${list.length}` : (globalPools && globalAllJournals ? 'psikoloji' : `${list.length} dergi`)}</span>
           ${ic('chevron-down', 'w-3.5 h-3.5 shrink-0 opacity-80')}
         </button>
         ${sel ? `<button onclick="toggleFavoriteJournal(${jsArg(sel.issn || '')}, ${jsArg(sel.name)}, event)"
@@ -2274,13 +2285,27 @@
           <i data-lucide="heart" class="w-3.5 h-3.5 ${selFav ? 'text-[#D2042D] fill-[#D2042D]' : ''}"></i></button>` : ''}
         <div id="journalMenu" role="listbox" aria-label="Dergi seç"
           class="${journalMenuOpen ? '' : 'hidden '}absolute left-0 top-full mt-1.5 w-[min(440px,calc(100vw-24px))] max-h-[55vh] overflow-y-auto custom-scrollbar luxury-panel rounded-xl p-1.5 z-50 space-y-0.5">
-          ${row(poolLabel, null, !sel, null)}
+          ${globalPools ? `
+            ${poolRow('Tüm dergiler', 'Psikoloji, sinirbilim ve psikiyatrideki bütün dergiler', true, !sel && globalAllJournals)}
+            ${poolRow('Küresel Elit Havuz', `Seçilmiş ${list.length} üst düzey dergi`, false, !sel && !globalAllJournals)}` : row(poolLabel, null, !sel, null)}
           <div class="h-px bg-[var(--line-color)] my-1"></div>
           ${list.map((j, idx) => row(j.name, idx, selIdx === idx, j)).join('')}
         </div>
       `;
       document.getElementById('journalMenuBtn').setAttribute('aria-expanded', journalMenuOpen ? 'true' : 'false');
       refreshIcons();
+    }
+
+    function selectGlobalPool(all) {
+      globalAllJournals = !!all;
+      try { localStorage.setItem('vibepsych_global_all', JSON.stringify(globalAllJournals)); } catch (e) {}
+      isVaultMode = false;
+      activeAuthorFilter = null;
+      activeSnowball = null;
+      activeJournal = null;
+      journalMenuOpen = false;
+      renderJournalStrip();
+      resetAndFetch();
     }
 
     function selectJournal(idx) {
@@ -2689,7 +2714,7 @@
         filters.push(`primary_location.source.issn:${activeJournal.issn}`);
         scope = PRESTIGE_ISSNS.has(activeJournal.issn) ? 'pool' : 'journal';
       } else if (activeDomain.isGlobal) {
-        if (!hasSearch && methodKey === 'ALL') {
+        if (!hasSearch && methodKey === 'ALL' && !globalAllJournals) {
           const issnPool = activeDomain.journals.map(j => j.issn).join('|');
           filters.push(`primary_location.source.issn:${issnPool}`);
           scope = 'pool';
