@@ -36,7 +36,7 @@ function load(src, names, extra = {}) {
 const A = load(ATLAS, ['impAuthor', 'impDoi', 'impPage', 'parseRis', 'parseMedline', 'TEX_ACC', 'texClean', 'parseBib', 'parseRecords',
   'num', 'esConv', 'kappa2', 'cloudHash', 'impTitleKey', 'impDoiKey', 'esc', 'termRegex', 'hlTerms', 'termCount', 'prismaSvg', 'oaOrder']);
 const CURRENT_YEAR = new Date().getFullYear();
-const V = load(INDEX, ['TR_MONTHS', 'shortPubDate', 'APA_PROPER', 'apaSentenceCase', 'aiQuoteOk', 'aiPrefilter', 'hasWildcard'], { CURRENT_YEAR });
+const V = load(INDEX, ['TR_MONTHS', 'shortPubDate', 'APA_PROPER', 'apaSentenceCase', 'aiQuoteOk', 'aiPrefilter', 'hasWildcard', 'cleanOaQuery'], { CURRENT_YEAR });
 
 // ---------- Sözdizimi ve kurallar ----------
 const inlineScripts = html => [...html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi)].map(m => m[1]);
@@ -236,4 +236,10 @@ test('hasWildcard: joker yalnızca tırnak dışında sayılır', () => {
 test('oaOrder: kopyalar tekilleşir, PubMed Central en sona gider', () => {
   const r = A.oaOrder(['https://pmc.ncbi.nlm.nih.gov/a.pdf', 'https://osf.io/x', '', 'https://osf.io/x', 'ftp://x', 'https://arxiv.org/pdf/1']);
   assert.equal(r.join(' '), 'https://osf.io/x https://arxiv.org/pdf/1 https://pmc.ncbi.nlm.nih.gov/a.pdf');
+});
+
+test('cleanOaQuery: tırnak içindeki joker silinir, dışındaki kalır', () => {
+  assert.equal(V.cleanOaQuery('("conversational agent*" OR chatbot*) AND therap*'), '("conversational agent" OR chatbot*) AND therap*');
+  assert.equal(V.cleanOaQuery('"*" OR ai'), ' OR ai');
+  assert.equal(V.cleanOaQuery('rumination AND sleep'), 'rumination AND sleep');
 });

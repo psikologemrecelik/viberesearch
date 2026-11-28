@@ -1269,6 +1269,8 @@
 
     // Tırnak dışında * ya da ? var mı (OpenAlex joker araması köksüz "exact" alan ister)
     function hasWildcard(q) { return /[*?]/.test(String(q || '').replace(/"[^"]*"/g, '')); }
+    // OpenAlex tırnak içindeki ifadede jokere izin vermez ("conversational agent*" 400 döner): tırnak içindeki * ve ? silinir
+    function cleanOaQuery(q) { return String(q || '').replace(/"([^"]*)"/g, (m, t) => '"' + t.replace(/[*?]+/g, '').replace(/\s+/g, ' ').trim() + '"').replace(/""/g, ''); }
 
     function escapeHtml(s) {
       return String(s ?? '')
@@ -2788,7 +2790,7 @@
         queryParts.push(API_METHOD_QUERIES[methodKey]);
       }
 
-      const finalSearchString = queryParts.join(' AND ');
+      const finalSearchString = cleanOaQuery(queryParts.join(' AND '));
       const willSendSearch = Boolean(finalSearchString) && !activeAuthorFilter && !activeSnowball;
 
       // OpenAlex, arama terimi olmadan relevance_score sıralamasını 400 hatasıyla reddeder
@@ -4836,7 +4838,7 @@ ${art.abstractText}
       showToast('Yapay zekâ sorguyu hazırlıyor…');
       try {
         const { out, tokens } = await geminiCall({
-          system: 'Sen psikoloji literatürü için bir arama uzmanısın. Kullanıcının Türkçe ya da İngilizce anlatımını İngilizceye çevirip üç şey üretirsin. (1) "query": OpenAlex arama sorgusu; en çok 4 kavram grubu AND ile, eş anlamlılar OR ile parantez içinde, çok kelimeli terimler çift tırnak içinde; yöntem isteği (boylamsal, deneysel, meta-analiz) varsa bir grup olarak ekle. (2) "groups": aynı kavram gruplarının yerel eleme için listesi; her öğe "terim1|terim2|kök*" biçiminde küçük harfli İngilizce terimler (kök araması için sonda *). Yalnızca makalenin özünde mutlaka geçmesi gereken kavramları koy; yöntem grubunu buraya koyma. (3) "exclude": kullanıcının açıkça istemediği türler için küçük harfli İngilizce terimler (ör. "derleme değil" -> "review", "hayvan değil" -> "rat*","mice"); yoksa boş. "explanation": sorguyu Türkçe tek cümleyle açıkla.',
+          system: 'Sen psikoloji literatürü için bir arama uzmanısın. Kullanıcının Türkçe ya da İngilizce anlatımını İngilizceye çevirip üç şey üretirsin. (1) "query": OpenAlex arama sorgusu; en çok 4 kavram grubu AND ile, eş anlamlılar OR ile parantez içinde, çok kelimeli terimler çift tırnak içinde ve tırnak içinde asla * kullanma ("conversational agent" doğru, "conversational agent*" yanlış); kök araması için * yalnızca tırnaksız tek kelimenin sonunda (therapist*); yöntem isteği (boylamsal, deneysel, meta-analiz) varsa bir grup olarak ekle. (2) "groups": aynı kavram gruplarının yerel eleme için listesi; her öğe "terim1|terim2|kök*" biçiminde küçük harfli İngilizce terimler (kök araması için sonda *). Yalnızca makalenin özünde mutlaka geçmesi gereken kavramları koy; yöntem grubunu buraya koyma. (3) "exclude": kullanıcının açıkça istemediği türler için küçük harfli İngilizce terimler (ör. "derleme değil" -> "review", "hayvan değil" -> "rat*","mice"); yoksa boş. "explanation": sorguyu Türkçe tek cümleyle açıkla.',
           prompt: sentence,
           schema: { type: 'OBJECT', properties: { query: { type: 'STRING' }, groups: { type: 'ARRAY', items: { type: 'STRING' } }, exclude: { type: 'ARRAY', items: { type: 'STRING' } }, explanation: { type: 'STRING' } }, required: ['query'] },
           temperature: 0.1
