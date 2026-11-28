@@ -36,7 +36,7 @@ function load(src, names, extra = {}) {
 const A = load(ATLAS, ['impAuthor', 'impDoi', 'impPage', 'parseRis', 'parseMedline', 'TEX_ACC', 'texClean', 'parseBib', 'parseRecords',
   'num', 'esConv', 'kappa2', 'cloudHash', 'impTitleKey', 'impDoiKey', 'esc', 'termRegex', 'hlTerms', 'termCount', 'prismaSvg']);
 const CURRENT_YEAR = new Date().getFullYear();
-const V = load(INDEX, ['TR_MONTHS', 'shortPubDate', 'APA_PROPER', 'apaSentenceCase'], { CURRENT_YEAR });
+const V = load(INDEX, ['TR_MONTHS', 'shortPubDate', 'APA_PROPER', 'apaSentenceCase', 'aiQuoteOk'], { CURRENT_YEAR });
 
 // ---------- Sözdizimi ve kurallar ----------
 const inlineScripts = html => [...html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi)].map(m => m[1]);
@@ -172,4 +172,12 @@ test('PRISMA şeması sayıları ve dili içerir', () => {
   for (const s of ['Veritabanlarından bulunan kayıtlar (n = 7)', 'Yinelenen kayıtlar (n = 3)', 'Taranan kayıtlar (n = 4)', 'Konu dışı (n = 1)', 'Derlemeye dahil edilen']) assert.ok(tr.includes(s), s);
   assert.ok(en.includes('Records identified from databases (n = 7)') && en.includes('Studies included in review (n = 1)'));
   assert.ok(!A.prismaSvg(Object.assign({}, x, { ident: { has: false } }), 'tr').includes('NaN'));
+});
+
+test('yapay zekâ alıntısı yalnızca özette geçiyorsa kabul edilir', () => {
+  const abs = 'We followed 412 adolescents over two years and found that rumination predicted poorer sleep.';
+  assert.equal(V.aiQuoteOk('rumination predicted  poorer sleep', abs), true);
+  assert.equal(V.aiQuoteOk('Rumination Predicted', abs), true);
+  assert.equal(V.aiQuoteOk('rumination caused insomnia', abs), false);
+  assert.equal(V.aiQuoteOk('', abs), false);
 });

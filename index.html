@@ -539,6 +539,13 @@
     .sheet-body { flex: 1 1 auto; overflow-y: auto; overscroll-behavior: contain; padding: 2px 16px 14px; }
     .sheet-foot { padding: 10px 16px 12px; border-top: 1px solid var(--line-color); }
     .sheet-foot:empty { display: none; }
+    .ai-why { display: flex; align-items: flex-start; gap: 10px; padding: 9px 12px; border-radius: 12px; font-size: 13px; line-height: 1.5; color: var(--text-body); background: color-mix(in srgb, var(--neon-violet) 9%, transparent); border: 1px solid color-mix(in srgb, var(--neon-violet) 28%, transparent); }
+    .ai-why q { color: var(--text-title); font-style: italic; }
+    .ai-score { flex: none; min-width: 34px; height: 24px; display: grid; place-items: center; border-radius: 999px; font-size: 12px; font-weight: 700; }
+    .ai-hi .ai-score { background: color-mix(in srgb, var(--neon-emerald) 22%, transparent); color: var(--neon-emerald); }
+    .ai-mid .ai-score { background: color-mix(in srgb, var(--neon-primary) 22%, transparent); color: var(--neon-primary); }
+    .ai-lo .ai-score { background: var(--bg-surface-2); color: var(--text-muted); }
+    .ai-explain > div { padding-left: 10px; border-left: 2px solid color-mix(in srgb, var(--neon-violet) 45%, transparent); }
     .help-step { padding: 12px 14px; border-radius: 14px; background: var(--bg-surface); border: 1px solid var(--line-color); }
     .help-step b { display: block; color: var(--text-title); font-weight: 600; margin-bottom: 3px; }
     .help-step em { font-style: normal; color: var(--text-title); }
@@ -973,12 +980,28 @@
       <div id="activePillsContainer" class="flex flex-wrap items-center gap-1.5"></div>
       <div class="ml-auto flex items-center gap-2">
         <div id="resultsTelemetryText" class="text-[11px] text-slate-500 tabular-nums"></div>
+        <button id="aiRankBtn" onclick="openAiRank()" class="px-2 py-1 rounded-lg glass-pill hover:text-white flex items-center gap-1 text-[11px]" title="Ne aradığını kendi cümlelerinle anlat; yüklü sonuçlar yapay zekâ ile buna göre sıralansın">
+          <i data-lucide="wand-sparkles" class="w-3.5 h-3.5 text-[var(--neon-violet)]"></i><span class="hidden sm:inline">Akıllı sırala</span>
+        </button>
         <button id="saveSearchBtn" onclick="saveCurrentSearch()" class="px-2 py-1 rounded-lg glass-pill hover:text-white flex items-center gap-1 text-[11px]" title="Sorguyu, süzgeçleri, tarihi ve sonuç sayısını arama kaydına ekle (PRISMA-S raporu için)">
           <i data-lucide="bookmark-plus" class="w-3.5 h-3.5"></i><span class="hidden sm:inline">Aramayı kaydet</span>
         </button>
         <button onclick="openSearchLog()" class="px-2 py-1 rounded-lg glass-pill hover:text-white flex items-center gap-1 text-[11px]" title="Kaydedilmiş aramalar">
           <i data-lucide="history" class="w-3.5 h-3.5"></i><span class="hidden sm:inline">Arama kaydı</span><span id="searchLogCount" class="num"></span>
         </button>
+      </div>
+    </div>
+
+    <!-- YAPAY ZEKÂ (Gemini): anahtar ayarı ve akıllı sıralama -->
+    <div id="aiModal" class="fixed inset-0 z-[75] hidden bg-black/80 backdrop-blur-md flex items-end sm:items-center justify-center sm:p-4" onclick="if(event.target===this)closeAiModal()">
+      <div class="luxury-panel rounded-t-3xl sm:rounded-2xl max-w-xl w-full max-h-[88dvh] flex flex-col shadow-2xl border border-white/[0.12]" role="dialog" aria-modal="true" aria-labelledby="aiTitle">
+        <div class="p-4 sm:p-5 border-b border-white/[0.07] flex items-start justify-between gap-3">
+          <div><h3 id="aiTitle" class="font-serif text-lg title-ergonomic">Akıllı sırala</h3>
+            <p id="aiSub" class="text-[12.5px] text-[var(--text-muted)] mt-0.5"></p></div>
+          <button onclick="closeAiModal()" class="p-2 rounded-lg glass-pill hover:text-white" aria-label="Kapat"><i data-lucide="x" class="w-4 h-4"></i></button>
+        </div>
+        <div id="aiBody" class="p-4 sm:p-5 overflow-y-auto flex-1 space-y-3 text-[13.5px] text-[var(--text-body)]"></div>
+        <div id="aiFoot" class="p-3.5 sm:p-4 border-t border-white/[0.07] flex flex-wrap gap-2 justify-end"></div>
       </div>
     </div>
 
@@ -993,7 +1016,7 @@
           <button onclick="closeHelp()" class="p-2 rounded-lg glass-pill hover:text-white" aria-label="Kapat"><i data-lucide="x" class="w-4 h-4"></i></button>
         </div>
         <div id="helpBody" class="p-4 sm:p-5 overflow-y-auto space-y-3 flex-1 text-[13.5px] leading-relaxed text-[var(--text-body)]">
-          <section class="help-step"><b>1. Keşfet</b><p>Bir alan ya da dergi seç, arama kutusuna Türkçe veya İngilizce yaz. Derleme yapıyorsan Filtreler'de <em>Başlık/Özet</em>'i aç; terimler yalnızca başlık ve özette aranır. Makale detayında <em>Atıf Yapanlar</em> ve <em>Kaynakçası</em> ile kartopu yap.</p></section>
+          <section class="help-step"><b>1. Keşfet</b><p>Bir alan ya da dergi seç, arama kutusuna Türkçe veya İngilizce yaz. Derleme yapıyorsan Filtreler'de <em>Başlık/Özet</em>'i aç; terimler yalnızca başlık ve özette aranır. Makale detayında <em>Atıf Yapanlar</em> ve <em>Kaynakçası</em> ile kartopu yap. <em>Akıllı sırala</em> ile ne aradığını cümleyle anlat; sonuçlar buna göre sıralanır ve her birine gerekçe yazılır. Makale detayında <em>Yapay zekâ ile anlat</em> özeti seçtiğin düzeyde Türkçe anlatır (kendi ücretsiz Gemini anahtarınla).</p></section>
           <section class="help-step"><b>2. Kaydet ve izle</b><p>Yer imi Kasam'a ekler; <em>Atlas'a Al</em> okumaya gönderir. Bir sorguyu <em>Aramayı kaydet</em> ile kaydedip arama kaydında <em>Takip et</em> dersen yeni yayınlar her gün sayılır.</p></section>
           <section class="help-step"><b>3. Oku ve not al</b><p>Okuma Atlası'nda PDF'i bırak ya da <em>Açık erişim PDF'ini getir</em> de. Seçtiğin metni vurgula, <em>Alıntı kopyala</em> derginin sayfa numarasıyla APA metin içi atıf verir. Notlar, Word gibi biçimlenir; tablo ve görsel eklenebilir.</p></section>
           <section class="help-step"><b>4. Sistematik derleme</b><p>Kütüphane > <em>İçe aktar</em> ile PsycINFO, Scopus, Web of Science ve PubMed dosyalarını yükle; yinelenenler ayıklanır. <em>Tarama</em>'da D/B/H tuşlarıyla karar ver. PRISMA sayıları kendiliğinden tutulur; <em>Hakem paketi</em> ile ikinci hakem kör tarar, kappa hesaplanır.</p></section>
@@ -1004,6 +1027,7 @@
               <li><strong class="title-ergonomic">Bu tarayıcıda:</strong> bütün notlar, PDF'ler ve listeler. Başka bir yere gönderilmez; tarayıcı verisini silersen gider.</li>
               <li><strong class="title-ergonomic">Giriş yaparsan:</strong> notlar, vurgular, klasörler, tarama kararları, Kasam ve ayarlar Google'ın Firebase hizmetinde, bu sitenin projesinde, yalnızca senin hesabına ait bir bölümde tutulur. Kurallar gereği başka kullanıcılar okuyamaz; site sahibi teknik olarak proje konsolundan görebilir. PDF'ler buluta gitmez.</li>
               <li><strong class="title-ergonomic">Aramaların:</strong> OpenAlex'e (ve künye çekerken Crossref'e) gider; bu hizmetler hesap bilgisi almaz.</li>
+              <li><strong class="title-ergonomic">Yapay zekâ:</strong> yalnızca makale başlıkları, özetleri ve senin yazdığın arama cümlesi, kendi anahtarınla doğrudan Google Gemini'ye gider. Notların gönderilmez. Anahtar yalnızca bu tarayıcıda durur.</li>
               <li><strong class="title-ergonomic">Paylaşılan bilgisayarda:</strong> Hesap menüsünden <em>Çıkış yap ve bu cihazdan sil</em>. Buluttaki veriler kalır.</li>
             </ul></section>
         </div>
@@ -1818,6 +1842,7 @@
         }
         const tag = document.activeElement?.tagName?.toLowerCase();
         if (e.key === 'Escape') {
+          closeAiModal();
           closeHelp();
           closeSheet();
           closeAccountMenu();
@@ -2785,6 +2810,7 @@
         }
 
         totalWorksCount = data.meta?.count ?? works.length;
+        if (!appendMode) aiRank = null;
         if (!appendMode) lastQuery = { apiUrl, rawQ, effectiveQ: finalSearchString, scope, fallbackLevel, count: totalWorksCount, sent: willSendSearch };
         if (!appendMode) fallbackActive = fallbackLevel;
 
@@ -3053,6 +3079,9 @@
         const yrPart = yl ? ` · yalnızca ${escapeHtml(yl)} <button onclick="setYearFilter(${jsArg('all')})" class="underline underline-offset-2 hover:text-white" title="Kartopunda yıl süzgecini kaldır">Tüm yıllar</button>` : '';
         pills.push(`<span class="px-2.5 py-1 rounded-lg neon-violet-active text-[11px] flex items-center gap-1.5"><span>${snowballLabel(activeSnowball.mode)}${yrPart}</span>${pillCloseBtn('clearSnowball()')}</span>`);
       }
+      if (aiRank) {
+        pills.push(`<span class="px-2.5 py-1 rounded-lg neon-violet-active text-[11px] flex items-center gap-1.5 max-w-full"><span class="truncate">Akıllı sıralama: "${escapeHtml(aiRank.query.slice(0, 60))}${aiRank.query.length > 60 ? '…' : ''}"</span>${pillCloseBtn('clearAiRank()')}</span>`);
+      }
       if (rawQ) {
         const lbl = transQ !== rawQ
           ? `"${escapeHtml(rawQ)}" ${ic('arrow-right', 'w-3 h-3 inline-block align-[-2px]')} ${escapeHtml(transQ)}`
@@ -3071,6 +3100,8 @@
         if (!isVaultMode && onlyQ1 && !art.isQ1) return false;
         return true;
       });
+      // Akıllı sıralama: puanlananlar puana göre önde, puanlanmayanlar (sonradan yüklenenler) arkada
+      if (!isVaultMode && aiRank) filtered.sort((a, b) => (aiRank.map[b.id]?.score ?? -1) - (aiRank.map[a.id]?.score ?? -1));
 
       const pageLabel = currentPage > firstLoadedPage ? `${firstLoadedPage}–${currentPage}` : `${currentPage}`;
       updateSheetCount();
@@ -3203,6 +3234,7 @@
               </div>
             </div>
 
+            ${aiWhyHtml(art)}
             <!-- ERGONOMIC ABSTRACT PREVIEW -->
             <p onclick="openInspector(${jsArg(art.id)})" class="text-[13.5px] body-ergonomic ${hits > 0 ? 'line-clamp-3 sm:line-clamp-4' : 'line-clamp-2'} cursor-pointer hover:text-slate-200 transition">
               ${absHL.html}
@@ -4103,6 +4135,8 @@ ${art.abstractText}
             ` : ''}
           </div>
 
+          ${aiExplainHtml(art)}
+
           ${fullTextAccessHtml(art)}
 
           <div class="pt-3 border-t border-white/[0.07] space-y-2">
@@ -4536,6 +4570,211 @@ ${art.abstractText}
       }
     }
 
+    // YAPAY ZEKÂ (Gemini API). Anahtar yalnızca bu tarayıcıda (localStorage), buluta eşitlenmez, koda yazılmaz.
+    // Model yalnızca gönderilen başlık ve özetlere dayanır; alıntılar özette gerçekten geçmiyorsa atılır.
+    const AI_KEY = 'vibepsych_gemini_key', AI_MODEL_KEY = 'vibepsych_gemini_model';
+    const AI_MODELS = [['gemini-2.5-flash-lite', 'Gemini 2.5 Flash-Lite (en ucuz, hızlı)'], ['gemini-2.5-flash', 'Gemini 2.5 Flash (daha dikkatli)']];
+    let aiRank = null;           // { query, map: { id: { score, reason, quote } } }
+    const aiExplainCache = {};   // `${id}|${level}` -> sonuç
+    let aiModalMode = null;
+
+    function aiKey() { try { return (localStorage.getItem(AI_KEY) || '').trim(); } catch (e) { return ''; } }
+    function aiModel() { const m = loadJSON(AI_MODEL_KEY, AI_MODELS[0][0]); return typeof m === 'string' && /^[a-z0-9.\-]+$/.test(m) ? m : AI_MODELS[0][0]; }
+
+    async function geminiCall({ system, prompt, schema, temperature = 0.2 }) {
+      const key = aiKey();
+      if (!key) throw Object.assign(new Error('Anahtar yok'), { code: 'nokey' });
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(aiModel())}:generateContent`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: system }] },
+          contents: [{ role: 'user', parts: [{ text: prompt }] }],
+          generationConfig: { temperature, responseMimeType: 'application/json', responseSchema: schema }
+        })
+      });
+      let data = null;
+      try { data = await res.json(); } catch (e) {}
+      if (!res.ok) {
+        const msg = data?.error?.message || `HTTP ${res.status}`;
+        const code = res.status === 429 ? 'quota' : (res.status === 400 || res.status === 403) && /key/i.test(msg) ? 'badkey' : 'http';
+        throw Object.assign(new Error(msg), { code });
+      }
+      const txt = data?.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('') || '';
+      let out;
+      try { out = JSON.parse(txt); } catch (e) { throw Object.assign(new Error('Yanıt okunamadı'), { code: 'parse' }); }
+      return { out, tokens: data?.usageMetadata?.totalTokenCount || 0 };
+    }
+
+    function aiErrorText(e) {
+      if (e.code === 'nokey') return 'Gemini anahtarı girilmemiş.';
+      if (e.code === 'badkey') return 'Anahtar geçersiz ya da bu model için yetkisiz. Anahtarı kontrol et.';
+      if (e.code === 'quota') return 'Gemini kotası doldu (dakikalık ya da günlük sınır). Biraz sonra yeniden dene.';
+      if (e.code === 'parse') return 'Yapay zekâ yanıtı okunamadı; yeniden dene.';
+      return 'İstek başarısız: ' + (e.message || e);
+    }
+
+    // Özette kelimesi kelimesine geçmeyen "alıntı" atılır (uydurmaya karşı)
+    function aiQuoteOk(quote, text) {
+      const norm = s => String(s || '').toLocaleLowerCase('tr-TR').replace(/\s+/g, ' ').trim();
+      const q = norm(quote);
+      return q.length >= 4 && norm(text).includes(q);
+    }
+
+    function openAiModal(mode) {
+      aiModalMode = mode;
+      const m = document.getElementById('aiModal');
+      const title = document.getElementById('aiTitle'), sub = document.getElementById('aiSub'), body = document.getElementById('aiBody'), foot = document.getElementById('aiFoot');
+      if (mode === 'key' || !aiKey()) {
+        aiModalMode = 'key';
+        title.textContent = 'Yapay zekâ ayarı';
+        sub.textContent = 'Akıllı sıralama ve makale anlatımı Google Gemini ile çalışır. Kendi ücretsiz anahtarını gir.';
+        body.innerHTML = `
+          <ol class="list-decimal pl-5 space-y-1">
+            <li><a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" class="text-[var(--neon-primary)] underline underline-offset-2">aistudio.google.com/apikey</a> adresinde Google hesabınla anahtar oluştur.</li>
+            <li>Anahtarı aşağıya yapıştır.</li>
+          </ol>
+          <label class="block space-y-1"><span class="text-[12px] text-[var(--text-muted)]">Gemini API anahtarı</span>
+            <input id="aiKeyInput" type="password" autocomplete="off" spellcheck="false" placeholder="AIza..." class="w-full themed-select rounded-xl px-3 py-2.5 text-[15px]" value="${escapeHtml(aiKey())}"></label>
+          <label class="block space-y-1"><span class="text-[12px] text-[var(--text-muted)]">Model</span>
+            <select id="aiModelSel" class="w-full themed-select rounded-xl px-3 py-2.5 text-[14px]">${AI_MODELS.map(([v, n]) => `<option value="${v}"${aiModel() === v ? ' selected' : ''}>${escapeHtml(n)}</option>`).join('')}</select></label>
+          <p class="text-[12px] text-[var(--text-muted)] leading-relaxed">Anahtar yalnızca bu tarayıcıda saklanır; buluta eşitlenmez, bu siteye ya da başka bir yere gönderilmez, istekler doğrudan Google'a gider. Ücretsiz katmanda gönderilen metin Google tarafından ürün geliştirmede kullanılabilir; bu yüzden yalnızca makale başlıkları ve özetleri gönderilir, notların gönderilmez.</p>`;
+        foot.innerHTML = `${aiKey() ? `<button onclick="saveAiKey('')" class="px-3 min-h-[44px] rounded-xl glass-pill text-sm mr-auto">Anahtarı sil</button>` : ''}
+          <button onclick="closeAiModal()" class="px-4 min-h-[44px] rounded-xl glass-pill text-sm">Vazgeç</button>
+          <button onclick="saveAiKey(document.getElementById('aiKeyInput').value, document.getElementById('aiModelSel').value)" class="btn-primary px-4 min-h-[44px] rounded-xl text-sm font-semibold">Kaydet</button>`;
+      } else if (mode === 'rank') {
+        const n = aiRankPool().length;
+        title.textContent = 'Akıllı sırala';
+        sub.textContent = `Ekrandaki ${n} makale, anlattığın ihtiyaca göre yeniden sıralanır ve her birine kısa bir gerekçe yazılır.`;
+        body.innerHTML = `
+          <label class="block space-y-1"><span class="text-[12px] text-[var(--text-muted)]">Ne arıyorsun? Kendi cümlelerinle anlat</span>
+            <textarea id="aiRankInput" rows="4" class="w-full themed-select rounded-xl px-3 py-2.5 text-[15px] leading-relaxed" placeholder="Örn. Ergenlerde ruminasyonun uykuya etkisini inceleyen boylamsal çalışmalar; kuramsal derlemeler değil.">${escapeHtml(aiRank?.query || '')}</textarea></label>
+          <p class="text-[12px] text-[var(--text-muted)]">Yalnızca başlık ve özetler gönderilir (${escapeHtml(aiModel())}). Daha çok makale için önce sayfanın sonundan sonuç yükle.</p>
+          <div id="aiRankErr" class="hidden text-[13px] text-[#ff8a8a]"></div>`;
+        foot.innerHTML = `<button onclick="openAiModal('key')" class="px-3 min-h-[44px] rounded-xl glass-pill text-sm mr-auto">Ayarlar</button>
+          <button onclick="closeAiModal()" class="px-4 min-h-[44px] rounded-xl glass-pill text-sm">Vazgeç</button>
+          <button id="aiRankGo" onclick="runAiRank()" class="btn-primary px-4 min-h-[44px] rounded-xl text-sm font-semibold flex items-center gap-1.5">${ic('wand-sparkles', 'w-4 h-4')}<span>Sırala</span></button>`;
+      }
+      m.classList.remove('hidden');
+      refreshIcons();
+      setTimeout(() => (document.getElementById('aiRankInput') || document.getElementById('aiKeyInput'))?.focus(), 30);
+    }
+    function closeAiModal() { document.getElementById('aiModal').classList.add('hidden'); aiModalMode = null; }
+
+    function saveAiKey(key, model) {
+      key = String(key || '').trim();
+      try {
+        if (key) localStorage.setItem(AI_KEY, key); else localStorage.removeItem(AI_KEY);
+        if (model) localStorage.setItem(AI_MODEL_KEY, JSON.stringify(model));
+      } catch (e) {}
+      showToast(key ? 'Gemini anahtarı kaydedildi (yalnızca bu tarayıcıda).' : 'Gemini anahtarı silindi.');
+      if (key && aiPending) { const fn = aiPending; aiPending = null; fn(); } else closeAiModal();
+    }
+    let aiPending = null;
+
+    function openAiRank() {
+      if (isVaultMode) { showToast('Akıllı sıralama arama sonuçlarında çalışır.'); return; }
+      if (!aiRankPool().length) { showToast('Sıralanacak sonuç yok.'); return; }
+      if (!aiKey()) { aiPending = () => openAiModal('rank'); openAiModal('key'); return; }
+      openAiModal('rank');
+    }
+
+    function aiRankPool() {
+      const list = currentArticles.filter(a => !onlyQ1 || a.isQ1);
+      return list.slice(0, 60);
+    }
+
+    async function runAiRank() {
+      const q = (document.getElementById('aiRankInput').value || '').trim();
+      const err = document.getElementById('aiRankErr');
+      if (q.length < 8) { err.textContent = 'Ne aradığını biraz daha ayrıntılı anlat.'; err.classList.remove('hidden'); return; }
+      const pool = aiRankPool();
+      const btn = document.getElementById('aiRankGo');
+      btn.disabled = true; btn.querySelector('span').textContent = 'Sıralanıyor…';
+      const docs = pool.map((a, i) => `[${i}] ${a.title}\nYıl: ${a.pubYear || '?'} · Dergi: ${a.journalName || '?'}\nÖzet: ${(a.abstractText || '(özet yok)').replace(/\s+/g, ' ').slice(0, 1400)}`).join('\n\n');
+      try {
+        const { out, tokens } = await geminiCall({
+          system: 'Sen bir psikoloji literatür asistanısın. Kullanıcının araştırma ihtiyacına göre makaleleri değerlendirirsin. YALNIZCA verilen başlık ve özetlere dayan; özette olmayan bilgiyi (örneklem, yöntem, bulgu) asla uydurma. Özet yoksa yalnızca başlığa göre düşük güvenle puanla ve bunu gerekçede belirt. Gerekçeler Türkçe, en çok 25 kelime. "quote" alanına özetten kelimesi kelimesine en çok 15 kelimelik kısa bir parça yaz; uygun parça yoksa boş bırak.',
+          prompt: `Araştırma ihtiyacı:\n${q}\n\nMakaleler:\n${docs}\n\nHer makale için 0-100 arası uygunluk puanı ver (100 = tam aradığı şey).`,
+          schema: { type: 'ARRAY', items: { type: 'OBJECT', properties: { i: { type: 'INTEGER' }, score: { type: 'INTEGER' }, reason: { type: 'STRING' }, quote: { type: 'STRING' } }, required: ['i', 'score', 'reason'] } }
+        });
+        const map = {};
+        (Array.isArray(out) ? out : []).forEach(r => {
+          const a = pool[r.i];
+          if (!a || map[a.id]) return;
+          map[a.id] = { score: Math.max(0, Math.min(100, Math.round(+r.score || 0))), reason: String(r.reason || '').slice(0, 300), quote: aiQuoteOk(r.quote, a.abstractText) ? String(r.quote).trim() : '' };
+        });
+        if (!Object.keys(map).length) throw Object.assign(new Error('boş'), { code: 'parse' });
+        aiRank = { query: q, map, tokens };
+        closeAiModal();
+        renderFilteredCards();
+        renderStatusPills(document.getElementById('searchInput').value.trim(), translateQuery(document.getElementById('searchInput').value.trim()), document.getElementById('methodSelect').value);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        showToast(`${Object.keys(map).length} makale sıralandı${tokens ? ` · ${tokens.toLocaleString('tr-TR')} token` : ''}.`);
+      } catch (e) {
+        if (e.code === 'nokey' || e.code === 'badkey') { aiPending = () => openAiModal('rank'); openAiModal('key'); showToast(aiErrorText(e)); return; }
+        err.textContent = aiErrorText(e); err.classList.remove('hidden');
+      } finally {
+        if (document.getElementById('aiRankGo')) { btn.disabled = false; btn.querySelector('span').textContent = 'Sırala'; }
+      }
+    }
+
+    function clearAiRank() {
+      aiRank = null;
+      renderFilteredCards();
+      renderStatusPills(document.getElementById('searchInput').value.trim(), translateQuery(document.getElementById('searchInput').value.trim()), document.getElementById('methodSelect').value);
+    }
+
+    function aiWhyHtml(art) {
+      const r = aiRank?.map?.[art.id];
+      if (!r) return '';
+      const tone = r.score >= 70 ? 'hi' : r.score >= 40 ? 'mid' : 'lo';
+      return `<div class="ai-why ai-${tone}"><span class="ai-score num" title="Anlattığın ihtiyaca uygunluk (yapay zekâ tahmini)">${r.score}</span><span>${escapeHtml(r.reason)}${r.quote ? ` <q>${escapeHtml(r.quote)}</q>` : ''}</span></div>`;
+    }
+
+    // BU MAKALEYİ ANLAT (İnceleme çekmecesi)
+    const AI_LEVELS = { sade: 'alanı bilmeyen meraklı bir okura, gündelik dille', lisans: 'psikoloji lisans öğrencisine, temel terimleri kısaca açıklayarak', uzman: 'psikoloji araştırmacısına, teknik ve yoğun biçimde' };
+    function aiExplainHtml(art) {
+      const has = !!(art.abstractText && !/Tam metin ve özet detayları/.test(art.abstractText));
+      return `
+          <div class="pt-3 border-t border-white/[0.07] space-y-2" id="aiExplainBox">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-[10px] font-mono uppercase tracking-wider text-slate-400">Yapay zekâ ile anlat</span>
+              <span class="flex-1"></span>
+              ${has ? Object.entries({ sade: 'Sade', lisans: 'Lisans', uzman: 'Uzman' }).map(([k, n]) => `<button onclick="runAiExplain(${jsArg(art.id)}, ${jsArg(k)})" class="px-3 min-h-[36px] rounded-xl glass-pill hover:text-white text-xs flex items-center gap-1.5">${k === 'sade' ? ic('wand-sparkles', 'w-3.5 h-3.5 text-[var(--neon-violet)]') : ''}<span>${n}</span></button>`).join('') : ''}
+            </div>
+            <div id="aiExplainOut" class="text-[13.5px] leading-relaxed text-[var(--text-body)]">${has ? '<span class="text-[12px] text-[var(--text-muted)]">Bir düzey seç; özet o düzeyde Türkçe anlatılır. Yalnızca özete dayanır.</span>' : '<span class="text-[12px] text-[var(--text-muted)]">Bu kaydın özeti yok; anlatım için özet gerekli.</span>'}</div>
+          </div>`;
+    }
+
+    async function runAiExplain(id, level) {
+      const art = articleMap.get(id) || vaultList.find(v => v.id === id);
+      const box = document.getElementById('aiExplainOut');
+      if (!art || !box) return;
+      if (!aiKey()) { aiPending = () => { closeAiModal(); runAiExplain(id, level); }; openAiModal('key'); return; }
+      const ck = `${id}|${level}`;
+      const show = r => {
+        const row = (k, v) => v ? `<div><span class="font-semibold title-ergonomic">${k}</span> ${escapeHtml(v)}</div>` : '';
+        box.innerHTML = `<div class="ai-explain space-y-1.5">${row('Ne soruyor?', r.soru)}${row('Nasıl yapılmış?', r.yontem)}${row('Ne bulmuş?', r.bulgu)}${row('Neden önemli?', r.onem)}${row('Özette olmayanlar:', r.eksik)}</div>
+          <div class="text-[11px] text-[var(--text-muted)] mt-2">Yapay zekâ anlatımı yalnızca özete dayanır; atıf yapmadan önce makalenin kendisini oku.</div>`;
+      };
+      if (aiExplainCache[ck]) { show(aiExplainCache[ck]); return; }
+      box.innerHTML = '<span class="text-[12px] text-[var(--text-muted)]">Anlatılıyor…</span>';
+      try {
+        const { out } = await geminiCall({
+          system: `Sen bir psikoloji öğretmenisin. Verilen makale özetini ${AI_LEVELS[level] || AI_LEVELS.lisans} Türkçe anlatırsın. YALNIZCA özetteki bilgiye dayan; özette olmayan sayı, örneklem, yöntem ya da bulgu uydurma. Bir bilgi özette yoksa o alanda "Özette belirtilmemiş." yaz. Her alan en çok 3 cümle.`,
+          prompt: `Başlık: ${art.title}\nDergi: ${art.journalName || '?'} (${art.pubYear || '?'})\nÖzet: ${String(art.abstractText).replace(/\s+/g, ' ').slice(0, 4000)}`,
+          schema: { type: 'OBJECT', properties: { soru: { type: 'STRING' }, yontem: { type: 'STRING' }, bulgu: { type: 'STRING' }, onem: { type: 'STRING' }, eksik: { type: 'STRING' } }, required: ['soru', 'yontem', 'bulgu', 'onem'] },
+          temperature: 0.3
+        });
+        aiExplainCache[ck] = out;
+        if (document.getElementById('aiExplainOut') === box) show(out);
+      } catch (e) {
+        box.innerHTML = `<span class="text-[13px] text-[#ff8a8a]">${escapeHtml(aiErrorText(e))}</span>`;
+        if (e.code === 'badkey') { aiPending = () => { closeAiModal(); runAiExplain(id, level); }; openAiModal('key'); }
+      }
+    }
+
     // NASIL KULLANILIR: ilk ziyarette bir kez, sonra başlık / Hesap menüsünden
     let helpReturnFocus = null;
     function openHelp(section) {
@@ -4557,6 +4796,7 @@ ${art.abstractText}
     function trapFocus(e) {
       if (e.key !== 'Tab') return;
       const box = sheetKind ? document.getElementById('mobSheet')
+        : !document.getElementById('aiModal').classList.contains('hidden') ? document.getElementById('aiModal')
         : !document.getElementById('helpModal').classList.contains('hidden') ? document.getElementById('helpModal')
         : !document.getElementById('searchLogModal').classList.contains('hidden') ? document.getElementById('searchLogModal') : null;
       if (!box) return;
