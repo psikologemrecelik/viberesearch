@@ -36,7 +36,7 @@ function load(src, names, extra = {}) {
 const A = load(ATLAS, ['impAuthor', 'impDoi', 'impPage', 'parseRis', 'parseMedline', 'TEX_ACC', 'texClean', 'parseBib', 'parseRecords',
   'num', 'esConv', 'kappa2', 'cloudHash', 'impTitleKey', 'impDoiKey', 'esc', 'termRegex', 'hlTerms', 'termCount', 'prismaSvg']);
 const CURRENT_YEAR = new Date().getFullYear();
-const V = load(INDEX, ['TR_MONTHS', 'shortPubDate', 'APA_PROPER', 'apaSentenceCase', 'aiQuoteOk', 'aiPrefilter'], { CURRENT_YEAR });
+const V = load(INDEX, ['TR_MONTHS', 'shortPubDate', 'APA_PROPER', 'apaSentenceCase', 'aiQuoteOk', 'aiPrefilter', 'hasWildcard'], { CURRENT_YEAR });
 
 // ---------- Sözdizimi ve kurallar ----------
 const inlineScripts = html => [...html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi)].map(m => m[1]);
@@ -224,4 +224,11 @@ test('aracı: Firebase kimlik imzası, proje ve süre doğrulanır', async () =>
   await assert.rejects(W.verifyFirebaseToken(await make({ ...good, exp: now - 1 }), 'proj', now, [jwk]));
   const t = await make(good); const forged = t.split('.'); forged[1] = b64u(JSON.stringify({ ...good, email: 'saldirgan@x.y' }));
   await assert.rejects(W.verifyFirebaseToken(forged.join('.'), 'proj', now, [jwk]));
+});
+
+test('hasWildcard: joker yalnızca tırnak dışında sayılır', () => {
+  assert.equal(V.hasWildcard('(therap* OR counseling) AND chatbot*'), true);
+  assert.equal(V.hasWildcard('rumination AND sleep'), false);
+  assert.equal(V.hasWildcard('"what is it?" AND sleep'), false);
+  assert.equal(V.hasWildcard(''), false);
 });

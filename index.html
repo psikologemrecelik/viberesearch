@@ -1267,6 +1267,9 @@
       }
     }
 
+    // Tırnak dışında * ya da ? var mı (OpenAlex joker araması köksüz "exact" alan ister)
+    function hasWildcard(q) { return /[*?]/.test(String(q || '').replace(/"[^"]*"/g, '')); }
+
     function escapeHtml(s) {
       return String(s ?? '')
         .replace(/&/g, '&amp;')
@@ -2801,10 +2804,12 @@
       const pageSize = currentPageSize;
 
       // Başlık/özet modu: süzgeç değerinde virgül ve | ayraç sayıldığından boşluğa çevrilir
-      if (willSendSearch && searchTAOnly) filters.push(`title_and_abstract.search:${finalSearchString.replace(/[,|]/g, ' ')}`);
+      // Joker (* ya da ?) içeren sorgular OpenAlex'te köksüz (exact) alanı gerektirir; köklü aramada 400 döner
+      const exactSuffix = hasWildcard(finalSearchString) ? '.exact' : '';
+      if (willSendSearch && searchTAOnly) filters.push(`title_and_abstract.search${exactSuffix}:${finalSearchString.replace(/[,|]/g, ' ')}`);
       let apiUrl = `https://api.openalex.org/works?filter=${encodeURIComponent(filters.join(','))}&sort=${encodeURIComponent(sortVal)}&per-page=${pageSize}&page=${currentPage}`;
       if (willSendSearch && !searchTAOnly) {
-        apiUrl += `&search=${encodeURIComponent(finalSearchString)}`;
+        apiUrl += `&search${exactSuffix}=${encodeURIComponent(finalSearchString)}`;
       }
 
       try {
@@ -4537,7 +4542,7 @@ ${art.abstractText}
       u.searchParams.set('filter', f.join(','));
       u.searchParams.set('per-page', String(perPage));
       u.searchParams.set('page', '1');
-      if (!u.searchParams.get('search')) u.searchParams.set('sort', 'publication_date:desc');
+      if (!u.searchParams.get('search') && !u.searchParams.get('search.exact')) u.searchParams.set('sort', 'publication_date:desc');
       return u.toString();
     }
 
