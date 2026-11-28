@@ -4675,14 +4675,14 @@ ${art.abstractText}
       } catch (e) { return null; }
     }
 
-    async function geminiCall({ system, prompt, schema, temperature = 0.2, model, _retry }) {
+    async function geminiCall({ system, prompt, schema, temperature = 0.2, model, _retry, pre }) {
       const key = aiKey(), viaWorker = aiViaWorker();
       if (!key && !viaWorker) throw Object.assign(new Error('Anahtar yok'), { code: 'nokey' });
       const mdl = model || aiModel();
       const generationConfig = { temperature, responseMimeType: 'application/json', responseSchema: schema };
       // Düşünme tokenları da ücretlenir: sıralama ve sorgu için en düşük düşünme düzeyi yeterli
       if (/flash-lite/.test(mdl) && _retry !== 'nothink') generationConfig.thinkingConfig = { thinkingLevel: 'MINIMAL' };
-      const reqBody = JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig });
+      const reqBody = JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: [{ role: 'user', parts: [...(pre || []), { text: prompt }] }], generationConfig });
       const res = viaWorker
         ? await fetch(`${WORKER_URL}/gemini/${encodeURIComponent(mdl)}`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + await idToken() }, body: reqBody })
         : await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(mdl)}:generateContent`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key }, body: reqBody });
@@ -4694,10 +4694,10 @@ ${art.abstractText}
           if (alt && alt !== mdl) {
             if (!model) { try { localStorage.setItem(AI_MODEL_KEY, JSON.stringify(alt)); } catch (e) {} }
             showToast(`${mdl} kullanılamıyor; ${alt} modeline geçildi.`);
-            return geminiCall({ system, prompt, schema, temperature, model: alt, _retry: 'model' });
+            return geminiCall({ system, prompt, schema, temperature, model: alt, _retry: 'model', pre });
           }
         }
-        if (res.status === 400 && /thinking/i.test(m)) return geminiCall({ system, prompt, schema, temperature, model, _retry: 'nothink' });
+        if (res.status === 400 && /thinking/i.test(m)) return geminiCall({ system, prompt, schema, temperature, model, _retry: 'nothink', pre });
       }
       let data = null;
       try { data = await res.json(); } catch (e) {}
@@ -4954,6 +4954,7 @@ ${art.abstractText}
       return (aiAskMem[id] || []).map(x => `<div class="space-y-1">
           <div class="ml-auto w-fit max-w-[88%] px-3 py-1.5 rounded-2xl rounded-br-md bg-white/[0.06] text-[13px] font-medium title-ergonomic">${escapeHtml(x.q)}</div>
           <div class="text-[13.5px] leading-relaxed whitespace-pre-wrap ${x.none ? 'italic text-[var(--text-muted)]' : 'text-[var(--text-body)]'}">${escapeHtml(x.a)}</div>
+          <div class="text-[11px] text-[var(--text-muted)]">${x.src === 'pdf' ? `Tam metne göre${x.s && x.s.length ? ` · PDF s. ${x.s.join(', ')}` : ''}` : 'Yalnızca özete göre'}</div>
         </div>`).join('');
     }
     function aiAskHtml(art) {
@@ -4971,9 +4972,38 @@ ${art.abstractText}
               <textarea id="aiAskIn" rows="1" maxlength="600" placeholder="Bu makale hakkında bir soru sor…" onkeydown="if(event.key==='Enter'&&!event.shiftKey&&!event.isComposing){event.preventDefault();runAiAsk(${jsArg(art.id)});}" oninput="this.style.height='auto';this.style.height=Math.min(this.scrollHeight,140)+'px'" class="flex-1 resize-none min-h-[38px] px-3 py-2 rounded-xl bg-white/[0.04] border border-white/[0.08] text-[13.5px] text-[var(--text-body)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--neon-violet)]"></textarea>
               <button id="aiAskBtn" onclick="runAiAsk(${jsArg(art.id)})" class="px-3 min-h-[38px] rounded-xl neon-violet-active text-xs font-semibold flex items-center gap-1.5">${ic('send', 'w-3.5 h-3.5')}<span>Sor</span></button>
             </div>
-            <div class="text-[11px] text-[var(--text-muted)]">Yalnızca özete dayanır; özette olmayanı söyler, uydurmaz.</div>
+            <div class="text-[11px] text-[var(--text-muted)]">${aiAskPdfUrls(art).length ? 'Açık erişim: tam metin okunarak yanıtlanır; PDF alınamazsa özete dayanır.' : 'Yalnızca özete dayanır'}. Bilgi kaynakta yoksa söyler, uydurmaz.</div>
           </div>`;
     }
+    // Açık erişim PDF'i (soru sorarken tam metin): önce doğrudan, olmazsa Cloudflare aracısı; bu oturumda bellekte tutulur
+    const aiAskPdf = {};   // makale id -> { b64 } | { fail: true }
+    function aiAskPdfUrls(art) {
+      if (!art || !art.isOA) return [];
+      const u = atlasPdfUrls(art);
+      return u.filter(x => !/ncbi\.nlm\.nih\.gov/i.test(x)).concat(u.filter(x => /ncbi\.nlm\.nih\.gov/i.test(x)));
+    }
+    async function aiAskGetPdf(art) {
+      const c = aiAskPdf[art.id]; if (c) return c.b64 || null;
+      const doi = String(art.doi || '').replace(/^https?:\/\/(dx\.)?doi\.org\//i, '');
+      const tok = WORKER_URL && fbUser ? await idToken() : null;
+      const isPdf = b => b && b.byteLength > 1000 && b.byteLength <= 18 * 1024 * 1024 && new TextDecoder().decode(new Uint8Array(b.slice(0, 5))) === '%PDF-';
+      for (const url of aiAskPdfUrls(art)) {
+        let buf = null;
+        try { const r = await fetch(url, { mode: 'cors', redirect: 'follow' }); if (r.ok) buf = await r.arrayBuffer(); } catch (e) {}
+        if (!isPdf(buf) && tok && doi) {
+          try { const r = await fetch(`${WORKER_URL}/pdf?url=${encodeURIComponent(url)}&doi=${encodeURIComponent(doi)}`, { headers: { Authorization: 'Bearer ' + tok } }); buf = r.ok ? await r.arrayBuffer() : null; } catch (e) { buf = null; }
+        }
+        if (isPdf(buf)) {
+          const u = new Uint8Array(buf); let s = '';
+          for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000));
+          aiAskPdf[art.id] = { b64: btoa(s) };
+          return aiAskPdf[art.id].b64;
+        }
+      }
+      aiAskPdf[art.id] = { fail: true };
+      return null;
+    }
+
     function aiAskChip(id, q) {
       const t = document.getElementById('aiAskIn'); if (!t) return;
       if (/:\s*$/.test(q)) { t.value = q; t.focus(); t.setSelectionRange(q.length, q.length); return; }
@@ -4989,15 +5019,21 @@ ${art.abstractText}
       const prev = hist.slice(-4).map(x => `Soru: ${x.q}\nCevap: ${x.a}`).join('\n\n');
       t.value = ''; t.style.height = ''; btn.disabled = true; t.disabled = true;
       document.getElementById('aiAskChips')?.classList.add('hidden');
-      log.insertAdjacentHTML('beforeend', `<div id="aiAskPending" class="space-y-1"><div class="ml-auto w-fit max-w-[88%] px-3 py-1.5 rounded-2xl rounded-br-md bg-white/[0.06] text-[13px] font-medium title-ergonomic">${escapeHtml(q)}</div><div class="text-[12px] text-[var(--text-muted)]">Yanıtlanıyor…</div></div>`);
+      const wantPdf = aiAskPdfUrls(art).length && !(aiAskPdf[id] && aiAskPdf[id].fail);
+      log.insertAdjacentHTML('beforeend', `<div id="aiAskPending" class="space-y-1"><div class="ml-auto w-fit max-w-[88%] px-3 py-1.5 rounded-2xl rounded-br-md bg-white/[0.06] text-[13px] font-medium title-ergonomic">${escapeHtml(q)}</div><div id="aiAskStatus" class="text-[12px] text-[var(--text-muted)]">${wantPdf && !aiAskPdf[id] ? 'Açık erişim tam metin getiriliyor…' : 'Yanıtlanıyor…'}</div></div>`);
       try {
+        const b64 = wantPdf ? await aiAskGetPdf(art) : null;
+        const st = document.getElementById('aiAskStatus'); if (st) st.textContent = b64 ? 'Tam metin okunuyor…' : 'Yanıtlanıyor…';
         const { out } = await geminiCall({
-          system: 'Sen bir psikoloji araştırma asistanısın. Kullanıcı bir makale hakkında soru soruyor; elinde yalnızca makalenin başlığı, künyesi ve özeti var. YALNIZCA bunlara dayan; sayı, örneklem, ölçek ya da bulgu uydurma. Yanıt özette yoksa "ozetteYok" alanını true yap ve bunu açıkça söyle; tam metinde olabileceğini belirt. Yalnızca soruya gerçekten yardımcı olacaksa genel alan bilgisini "Genel bilgi olarak:" diye ayırarak kısaca ekle; değilse ekleme. Kullanıcı makalenin kendi konusuyla ilgisini sorarsa özete dayanarak dürüstçe değerlendir. Türkçe, açık ve kısa yanıt ver (en çok 2 kısa paragraf ya da madde listesi).',
+          pre: b64 ? [{ inline_data: { mime_type: 'application/pdf', data: b64 } }] : null,
+          system: b64
+            ? 'Sen bir psikoloji araştırma asistanısın. Kullanıcı ekteki makale hakkında soru soruyor; makalenin TAMAMI ekte. YALNIZCA makalede yazanlara dayan; sayı, örneklem, ölçek ya da bulgu uydurma. Yanıt makalede yoksa "ozetteYok" alanını true yap ve bunu açıkça söyle. "sayfalar": yanıtın dayandığı PDF sayfaları (dosyadaki 1\'den başlayan sıra). Yalnızca soruya gerçekten yardımcı olacaksa genel alan bilgisini "Genel bilgi olarak:" diye ayırarak kısaca ekle; değilse ekleme. Kullanıcı makalenin kendi konusuyla ilgisini sorarsa makaleye dayanarak dürüstçe değerlendir. İstatistikleri makaledeki gibi yaz. Türkçe, açık ve kısa yanıt ver (en çok 2 kısa paragraf ya da madde listesi).'
+            : 'Sen bir psikoloji araştırma asistanısın. Kullanıcı bir makale hakkında soru soruyor; elinde yalnızca makalenin başlığı, künyesi ve özeti var. YALNIZCA bunlara dayan; sayı, örneklem, ölçek ya da bulgu uydurma. Yanıt özette yoksa "ozetteYok" alanını true yap ve bunu açıkça söyle; tam metinde olabileceğini belirt. Yalnızca soruya gerçekten yardımcı olacaksa genel alan bilgisini "Genel bilgi olarak:" diye ayırarak kısaca ekle; değilse ekleme. Kullanıcı makalenin kendi konusuyla ilgisini sorarsa özete dayanarak dürüstçe değerlendir. Türkçe, açık ve kısa yanıt ver (en çok 2 kısa paragraf ya da madde listesi).',
           prompt: `Başlık: ${art.title}\nYazarlar: ${(art.authors || []).slice(0, 6).join(', ')}\nDergi: ${art.journalName || '?'} (${art.pubYear || '?'})\nÖzet: ${String(art.abstractText).replace(/\s+/g, ' ').slice(0, 4000)}${prev ? `\n\nÖnceki konuşma:\n${prev}` : ''}\n\nYeni soru: ${q}`,
-          schema: { type: 'OBJECT', properties: { cevap: { type: 'STRING' }, ozetteYok: { type: 'BOOLEAN' } }, required: ['cevap'] },
+          schema: { type: 'OBJECT', properties: { cevap: { type: 'STRING' }, ozetteYok: { type: 'BOOLEAN' }, sayfalar: { type: 'ARRAY', items: { type: 'INTEGER' } } }, required: ['cevap'] },
           temperature: 0.2
         });
-        hist.push({ q, a: String(out.cevap || '').trim().slice(0, 3000) || 'Yanıt alınamadı.', none: !!out.ozetteYok });
+        hist.push({ q, a: String(out.cevap || '').trim().slice(0, 3000) || 'Yanıt alınamadı.', none: !!out.ozetteYok, src: b64 ? 'pdf' : 'abs', s: b64 && Array.isArray(out.sayfalar) ? out.sayfalar.map(n => +n).filter(n => n > 0).slice(0, 6) : [] });
         if (hist.length > 12) hist.splice(0, hist.length - 12);
         if (document.getElementById('aiAskLog') === log) log.innerHTML = aiAskLogHtml(id);
       } catch (e) {
