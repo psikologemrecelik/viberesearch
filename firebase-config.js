@@ -10,6 +10,9 @@ window.VIBE_FIREBASE_CONFIG = {
   messagingSenderId: "153944453163",
   appId: "1:153944453163:web:ec1e6377f6aaecd4fbba6e"
 };
+// Cloudflare aracısı (isteğe bağlı, bkz. CLOUDFLARE-KURULUM.md): açık erişim PDF'lerini getirir ve Gemini'yi
+// sunucudaki gizli anahtarla çağırır. Yalnızca aracıdaki izin listesinde olan Google hesapları kullanabilir.
+window.VIBE_WORKER_URL = null; // ör. "https://vibepsych.<hesap>.workers.dev"
 /* Örnek:
 window.VIBE_FIREBASE_CONFIG = {
   apiKey: "AIza...",

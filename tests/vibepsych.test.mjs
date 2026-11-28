@@ -195,3 +195,33 @@ test('kademeli arama: yerel eleme kavram gruplarına ve istenmeyen terimlere uya
   assert.ok(kept.includes(2) && kept.includes(5));
   assert.equal(V.aiPrefilter([A3], [], []).kept.length, 1); // grup yoksa kimse elenmez
 });
+
+// ---------- Cloudflare aracısı ----------
+const W = await import(new URL('../cloudflare-worker/worker.js', import.meta.url));
+const b64u = b => Buffer.from(b).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+
+test('aracı: yalnızca OpenAlex açık erişim adresleri indirilir', () => {
+  const locs = [{ is_oa: true, pdf_url: 'https://www.frontiersin.org/articles/10.3389/x/pdf', landing_page_url: 'https://doi.org/10.3389/x' }, { is_oa: false, pdf_url: 'https://publisher.com/paid.pdf' }];
+  assert.equal(W.oaUrlAllowed('https://frontiersin.org/articles/10.3389/x/pdf/', locs), true);
+  assert.equal(W.oaUrlAllowed('https://publisher.com/paid.pdf', locs), false);
+  assert.equal(W.oaUrlAllowed('https://evil.example/x.pdf', locs), false);
+  assert.equal(W.oaUrlAllowed('file:///etc/passwd', locs), false);
+});
+
+test('aracı: Firebase kimlik imzası, proje ve süre doğrulanır', async () => {
+  const kp = await crypto.subtle.generateKey({ name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' }, true, ['sign', 'verify']);
+  const jwk = Object.assign(await crypto.subtle.exportKey('jwk', kp.publicKey), { kid: 'k1', alg: 'RS256' });
+  const now = 1_800_000_000;
+  const make = async (claims, kid = 'k1') => {
+    const h = b64u(JSON.stringify({ alg: 'RS256', kid })), p = b64u(JSON.stringify(claims));
+    const sig = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', kp.privateKey, new TextEncoder().encode(h + '.' + p));
+    return h + '.' + p + '.' + b64u(new Uint8Array(sig));
+  };
+  const good = { aud: 'proj', iss: 'https://securetoken.google.com/proj', sub: 'u1', iat: now - 10, exp: now + 3600, email: 'a@b.c', email_verified: true };
+  const ok = await W.verifyFirebaseToken(await make(good), 'proj', now, [jwk]);
+  assert.equal(ok.sub, 'u1');
+  await assert.rejects(W.verifyFirebaseToken(await make({ ...good, aud: 'baska' }), 'proj', now, [jwk]));
+  await assert.rejects(W.verifyFirebaseToken(await make({ ...good, exp: now - 1 }), 'proj', now, [jwk]));
+  const t = await make(good); const forged = t.split('.'); forged[1] = b64u(JSON.stringify({ ...good, email: 'saldirgan@x.y' }));
+  await assert.rejects(W.verifyFirebaseToken(forged.join('.'), 'proj', now, [jwk]));
+});

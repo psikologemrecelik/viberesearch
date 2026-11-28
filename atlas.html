@@ -127,6 +127,14 @@ main{flex:1;min-height:0;position:relative}
 .in:focus,.find:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--glow)}
 select.in{appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%);background-position:calc(100% - 16px) 55%,calc(100% - 11px) 55%;background-size:5px 5px;background-repeat:no-repeat;padding-right:28px}
 .sec{display:flex;flex-direction:column;gap:8px}
+.aisum{display:flex;flex-direction:column;gap:8px;font-size:13.5px;line-height:1.6}
+.aisum p{margin:0}
+.aisum dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:0}
+.aisum dt{color:var(--muted);font-weight:600}
+.aisum dd{margin:0}
+.aisum ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px}
+.aisum ul.q li{font-style:italic}
+.aisum .pgchip{margin-left:6px;font-size:11px}
 .extgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
 .esrow{display:flex;flex-direction:column;gap:6px;padding:8px;border:1px solid var(--line);border-radius:10px}
 .esline{display:flex;gap:6px;min-width:0}
@@ -1731,8 +1739,11 @@ async function attachPdf(file){
   const buf=await file.arrayBuffer(); const ok=await pdfPut(p.id,buf); p.hasPdf=true; idxDrop(p.id); save();
   if(!ok) toast('PDF kalıcı kaydedilemedi, bu oturumda açık kalır');
   if(!p.title&&pdfjs){ p.title=file.name.replace(/\.pdf$/i,'').replace(/[_-]+/g,' '); renderNote(); updateSw(); }
+  else pdfAddedUi(p);
   openPdf();
 }
+/* PDF eklenince not panelinde PDF'e bağlı yerler (yapay zekâ özeti, PDF'i kaldır) yenilenir */
+function pdfAddedUi(p){ if(P()!==p) return; aiSumRefresh(p); const rb=$('[data-act="rmpdf"]',np); if(rb) rb.hidden=!p.hasPdf; }
 const pick=document.createElement('input'); pick.type='file'; pick.accept='application/pdf'; pick.hidden=true; document.body.append(pick);
 pick.onchange=()=>{ if(pick.files[0]) attachPdf(pick.files[0]); pick.value=''; };
 $('#btnPick').onclick=()=>pick.click();
@@ -1758,13 +1769,30 @@ async function findOaPdf(p){
   if(u){ p.oaPdf=u; save(); }
   return u;
 }
-/* Açık erişim PDF'ini indirip makaleye bağlar. Yayıncı tarayıcıdan indirmeye (CORS) izin vermezse hata fırlatır. */
+/* Cloudflare aracısı (firebase-config.js > VIBE_WORKER_URL): açık erişim PDF'i ve Gemini. Kimlik = Firebase giriş kimliği. */
+const WORKER_URL=String(window.VIBE_WORKER_URL||(window.parent!==window&&window.parent.VIBE_WORKER_URL)||'').replace(/\/+$/,'')||null;
+async function workerToken(){ try{ return CLOUD.api&&CLOUD.api.token?await CLOUD.api.token():null; }catch(e){ return null; } }
+/* Açık erişim PDF'ini indirip makaleye bağlar: önce doğrudan (arXiv gibi izin verenler), olmazsa aracı üzerinden. */
+async function fetchPdfBytes(p,url){
+  try{ const r=await fetch(url,{mode:'cors',redirect:'follow'}); if(r.ok){ const b=await r.arrayBuffer(); if(new TextDecoder().decode(new Uint8Array(b.slice(0,5)))==='%PDF-') return b; } }catch(e){}
+  const tok=WORKER_URL&&await workerToken(), doi=String(p.doi||'').trim().replace(/^https?:\/\/(dx\.)?doi\.org\//i,'');
+  if(!tok||!doi) throw new Error('cors');
+  const r=await fetch(WORKER_URL+'/pdf?url='+encodeURIComponent(url)+'&doi='+encodeURIComponent(doi),{headers:{Authorization:'Bearer '+tok}});
+  if(!r.ok){ let m=''; try{ m=(await r.json()).error||''; }catch(e){} throw new Error(m||('HTTP '+r.status)); }
+  return r.arrayBuffer();
+}
 async function downloadOaPdf(p,url){
-  const r=await fetch(url,{mode:'cors',redirect:'follow'}); if(!r.ok) throw new Error('HTTP '+r.status);
-  const buf=await r.arrayBuffer(); const head=new TextDecoder().decode(new Uint8Array(buf.slice(0,5)));
+  const buf=await fetchPdfBytes(p,url); const head=new TextDecoder().decode(new Uint8Array(buf.slice(0,5)));
   if(head!=='%PDF-') throw new Error('pdf değil');
-  const ok=await pdfPut(p.id,buf); p.hasPdf=true; idxDrop(p.id); save();
+  const ok=await pdfPut(p.id,buf); p.hasPdf=true; idxDrop(p.id); save(); pdfAddedUi(p);
   return ok;
+}
+/* Klasör eşitlemesi sırasında: PDF'i olmayan, açık erişim adresi bilinen makaleler (her seferinde en çok 5) */
+let bulkBusy=false;
+async function bulkOaPdfs(){
+  if(bulkBusy||!navigator.onLine) return; bulkBusy=true; let n=0;
+  try{ for(const p of S.papers){ if(n>=5) break; if(p.hasPdf||!p.oaPdf||OA_TRIED.has(p.id)) continue; OA_TRIED.add(p.id); n++; try{ await downloadOaPdf(p,p.oaPdf); }catch(e){} } }
+  finally{ bulkBusy=false; }
 }
 /* Yeni cihaz / bulut eşitlemesi: PDF'i olmayan makalede bilinen açık erişim adresi varsa bir kez sessizce denenir (OpenAlex'e istek atılmaz) */
 const OA_TRIED=new Set();
@@ -1933,10 +1961,104 @@ function ptabsHtml(p){
     +'<button class="btn sm" data-act="nfocus" aria-pressed="'+!!S.ui.noteFocus+'" title="Not panelini genişlet / geri al">'+(S.ui.noteFocus?'Daralt':'Odak')+'</button>'
     +'<button class="btn sm" data-act="foldall" title="Tüm bölümleri daralt ya da aç">'+(allFolded()?'Tümünü aç':'Tümünü daralt')+'</button></div>'; }
 /* Katlanabilir bölümler: durum S.ui.fold içinde (true = kapalı) */
-const FOLD_DEF={kunye:'auto',abs:true,ext:true,rob:true};
+const FOLD_DEF={kunye:'auto',abs:true,ext:true,rob:true,aisum:false};
 function isFolded(k,p){ const f=(S.ui.fold||{}); if(k in f) return f[k]; const d=FOLD_DEF[k]; return d==='auto'?!!(p&&p.title):!!d; }
-const FOLD_KEYS=['kunye','find','notes','ext','rob','hl','abs','tags','links'];
+const FOLD_KEYS=['kunye','find','notes','aisum','ext','rob','hl','abs','tags','links'];
 function allFolded(){ const p=P(); return FOLD_KEYS.every(k=>isFolded(k,p)); }
+/* ---------- Yapay zekâ ile tam metin özeti (Gemini, PDF doğrudan) ----------
+   PDF'in tamamı gönderilir (sayfa başına yaklaşık 258 token). Kendi anahtarın (VibePsych > Yapay zekâ ayarı) ya da Cloudflare aracısı.
+   Sonuç p.aiSum'da durur (buluta eşitlenir, küçük metin); Notlar'a, Künye'ye ve Veri çıkarımına tek tıkla aktarılır. */
+const AI_KEY_LS='vibepsych_gemini_key', AI_MODEL_LS='vibepsych_gemini_model';
+function atlasAiModel(){ try{ const m=JSON.parse(localStorage.getItem(AI_MODEL_LS)||'null'); return typeof m==='string'&&/^[a-z0-9.\-]+$/.test(m)&&!/^gemini-2\./.test(m)?m:'gemini-3.5-flash-lite'; }catch(e){ return 'gemini-3.5-flash-lite'; } }
+function atlasAiKey(){ try{ return (localStorage.getItem(AI_KEY_LS)||'').trim(); }catch(e){ return ''; } }
+async function atlasGemini({system,parts,schema,temperature=0.2}){
+  const key=atlasAiKey(), tok=!key&&WORKER_URL?await workerToken():null, mdl=atlasAiModel();
+  if(!key&&!tok) throw Object.assign(new Error('Gemini anahtarı yok'),{code:'nokey'});
+  const gc={temperature,responseMimeType:'application/json',responseSchema:schema}; if(/flash-lite/.test(mdl)) gc.thinkingConfig={thinkingLevel:'MINIMAL'};
+  const body=JSON.stringify({systemInstruction:{parts:[{text:system}]},contents:[{role:'user',parts}],generationConfig:gc});
+  const res=key?await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(mdl)+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body})
+    :await fetch(WORKER_URL+'/gemini/'+encodeURIComponent(mdl),{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+tok},body});
+  let d=null; try{ d=await res.json(); }catch(e){}
+  if(!res.ok){ const m=(d&&d.error&&(d.error.message||d.error))||('HTTP '+res.status); throw Object.assign(new Error(m),{code:res.status===429?'quota':res.status===403?'forbidden':'http'}); }
+  const txt=((d&&d.candidates&&d.candidates[0]&&d.candidates[0].content&&d.candidates[0].content.parts)||[]).map(x=>x.text||'').join('');
+  try{ return {out:JSON.parse(txt),tokens:(d.usageMetadata&&d.usageMetadata.totalTokenCount)||0}; }catch(e){ throw Object.assign(new Error('Yanıt okunamadı'),{code:'parse'}); }
+}
+function bufToB64(buf){ const u=new Uint8Array(buf); let s=''; for(let i=0;i<u.length;i+=0x8000) s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000)); return btoa(s); }
+const AISUM={busy:null,warned:false};
+const AISUM_SCHEMA={type:'OBJECT',properties:{
+  ozet:{type:'STRING'},amac:{type:'STRING'},desen:{type:'STRING'},orneklem:{type:'STRING'},olcumler:{type:'STRING'},n:{type:'STRING'},
+  bulgular:{type:'ARRAY',items:{type:'OBJECT',properties:{t:{type:'STRING'},s:{type:'INTEGER'}},required:['t']}},
+  sinirliliklar:{type:'ARRAY',items:{type:'OBJECT',properties:{t:{type:'STRING'},s:{type:'INTEGER'}},required:['t']}},
+  alintilar:{type:'ARRAY',items:{type:'OBJECT',properties:{t:{type:'STRING'},s:{type:'INTEGER'}},required:['t']}},
+  etkiler:{type:'ARRAY',items:{type:'OBJECT',properties:{sonuc:{type:'STRING'},tur:{type:'STRING',enum:['r','d','g','OR','beta','other']},deger:{type:'STRING'},alt:{type:'STRING'},ust:{type:'STRING'},n:{type:'STRING'},s:{type:'INTEGER'}},required:['sonuc','tur','deger']}}
+},required:['ozet','amac','desen','orneklem','bulgular']};
+const AISUM_SYSTEM='Sen bir psikoloji araştırma asistanısın. Ekteki makalenin TAMAMINI okuyup Türkçe yapılandırılmış bir özet çıkarırsın. Kurallar: Yalnızca makalede yazanı kullan; sayı, örneklem, ölçek ya da bulgu uydurma. Bir bilgi makalede yoksa "Makalede belirtilmemiş" yaz. "s" alanı bilginin geçtiği PDF sayfasıdır (dosyadaki 1\'den başlayan sıra). "alintilar": makaleden kelimesi kelimesine, orijinal dilinde, en çok 3 kısa ve atıf yapılabilir cümle. "bulgular": en önemli 3-6 bulgu, mümkünse istatistikleriyle (ör. r = .32, p < .001). "etkiler": makalede açıkça raporlanan etki büyüklükleri (r, Cohen d, Hedges g, odds oranı, standart beta); yoksa boş liste. "n": toplam örneklem büyüklüğü (yalnızca sayı). "olcumler": kullanılan ölçekler/ölçümler, virgülle.';
+function aiSumSec(p){
+  const r=p.aiSum;
+  let body;
+  if(!p.hasPdf) body='<p class="muted" style="margin:0">PDF ekleyince makalenin tamamı yapay zekâ ile özetlenebilir.</p>';
+  else if(AISUM.busy===p.id) body='<p class="muted" style="margin:0">Makale okunuyor… (sayfa sayısına göre 10-40 saniye)</p>';
+  else if(!r) body='<div class="extfoot"><button class="btn sm primary" data-act="aisum">Makaleyi özetle</button><span class="grow"></span><small class="muted">PDF\'in tamamı Gemini\'ye gönderilir</small></div>';
+  else{
+    const pg=s=>s?' <button class="pgchip" data-act="aisum-go" data-pg="'+(+s)+'" title="PDF\'te göster">s.'+esc(pageRef(p,+s))+'</button>':'';
+    const li=a=>(a||[]).map(x=>'<li>'+esc(x.t)+pg(x.s)+'</li>').join('');
+    body='<div class="aisum">'
+      +'<p>'+esc(r.ozet)+'</p>'
+      +'<dl><dt>Amaç</dt><dd>'+esc(r.amac)+'</dd><dt>Desen</dt><dd>'+esc(r.desen)+'</dd><dt>Örneklem</dt><dd>'+esc(r.orneklem)+(r.n?' (N = '+esc(r.n)+')':'')+'</dd>'+(r.olcumler?'<dt>Ölçümler</dt><dd>'+esc(r.olcumler)+'</dd>':'')+'</dl>'
+      +(r.bulgular&&r.bulgular.length?'<b>Bulgular</b><ul>'+li(r.bulgular)+'</ul>':'')
+      +(r.sinirliliklar&&r.sinirliliklar.length?'<b>Sınırlılıklar</b><ul>'+li(r.sinirliliklar)+'</ul>':'')
+      +(r.alintilar&&r.alintilar.length?'<b>Alıntılanabilir</b><ul class="q">'+(r.alintilar||[]).map(x=>'<li>“'+esc(x.t)+'”'+pg(x.s)+'</li>').join('')+'</ul>':'')
+      +(r.etkiler&&r.etkiler.length?'<b>Etki büyüklükleri</b><ul>'+r.etkiler.map(e=>'<li>'+esc(e.sonuc)+': '+esc(e.tur)+' = '+esc(e.deger)+(e.alt||e.ust?' ['+esc(e.alt||'?')+', '+esc(e.ust||'?')+']':'')+(e.n?', n = '+esc(e.n):'')+pg(e.s)+'</li>').join('')+'</ul>':'')
+      +'<div class="extfoot" style="flex-wrap:wrap"><button class="btn sm" data-act="aisum-notes">Notlara ekle</button><button class="btn sm" data-act="aisum-kunye">Künyeye uygula</button>'+(r.etkiler&&r.etkiler.length?'<button class="btn sm" data-act="aisum-es">Etki büyüklüklerini ekle</button>':'')+'<span class="grow"></span><button class="btn sm" data-act="aisum">Yeniden özetle</button></div>'
+      +'<small class="muted">'+esc(r.model||'')+' · '+(r.at?new Date(r.at).toLocaleDateString('tr-TR'):'')+(r.tokens?' · '+r.tokens.toLocaleString('tr-TR')+' token':'')+'. Yapay zekâ özetidir; atıf yapmadan önce sayfalardan kontrol et.</small></div>';
+  }
+  return foldSec('aisum','Yapay zekâ özeti','<div id="aiSumBox">'+body+'</div>',r?'<span class="kline">'+esc(String(r.ozet||'').slice(0,80))+'</span>':'',p);
+}
+function aiSumRefresh(p){ const box=$('#aiSumBox',np); if(box&&P()===p){ const tmp=document.createElement('div'); tmp.innerHTML=aiSumSec(p); const nb=tmp.querySelector('#aiSumBox'); if(nb) box.replaceWith(nb); } }
+async function runAiSum(p){
+  if(AISUM.busy) return toast('Bir özet zaten hazırlanıyor');
+  if(!atlasAiKey()&&!WORKER_URL) return toast('Önce VibePsych > Hesap > Yapay zekâ ayarı\'ndan Gemini anahtarını gir');
+  const buf=await pdfGet(p.id); if(!buf) return toast('PDF bu cihazda yok');
+  if(buf.byteLength>18*1024*1024) return toast('PDF çok büyük (18 MB üstü); özetlenemiyor');
+  if(!p.oaPdf&&atlasAiKey()&&!AISUM.warned){
+    if(!confirm('Bu makalenin tam metni Google Gemini\'ye gönderilecek.\n\nÜcretli makalelerde yayıncının kullanım koşullarına dikkat et. Ücretsiz katmanda gönderilen içerik Google tarafından ürün geliştirmede kullanılabilir.\n\nDevam edilsin mi?')) return;
+    AISUM.warned=true;
+  }
+  AISUM.busy=p.id; aiSumRefresh(p);
+  try{
+    const {out,tokens}=await atlasGemini({system:AISUM_SYSTEM,schema:AISUM_SCHEMA,parts:[{inline_data:{mime_type:'application/pdf',data:bufToB64(buf)}},{text:'Makale: '+(p.title||'')+' ('+(p.authors||'')+', '+(p.year||'')+'). Yapılandırılmış Türkçe özet çıkar.'}],temperature:0.2});
+    const clean=a=>(Array.isArray(a)?a:[]).filter(x=>x&&x.t).map(x=>({t:String(x.t).slice(0,600),s:+x.s||0}));
+    p.aiSum={ozet:String(out.ozet||''),amac:String(out.amac||''),desen:String(out.desen||''),orneklem:String(out.orneklem||''),olcumler:String(out.olcumler||''),n:String(out.n||'').replace(/[^\d]/g,''),
+      bulgular:clean(out.bulgular),sinirliliklar:clean(out.sinirliliklar),alintilar:clean(out.alintilar),
+      etkiler:(Array.isArray(out.etkiler)?out.etkiler:[]).filter(e=>e&&e.deger).map(e=>({sonuc:String(e.sonuc||''),tur:String(e.tur||'other'),deger:String(e.deger),alt:String(e.alt||''),ust:String(e.ust||''),n:String(e.n||'').replace(/[^\d]/g,''),s:+e.s||0})),
+      model:atlasAiModel(),at:Date.now(),tokens};
+    save(); toast('Makale özetlendi'+(tokens?' · '+tokens.toLocaleString('tr-TR')+' token':''));
+  }catch(e){
+    toast(e.code==='nokey'?'Gemini anahtarı yok: VibePsych > Hesap > Yapay zekâ ayarı':e.code==='quota'?'Gemini kotası doldu; biraz sonra dene':e.code==='forbidden'?'Bu hesap yapay zekâ için yetkili değil':'Özetlenemedi: '+(e.message||e));
+  }finally{ AISUM.busy=null; aiSumRefresh(p); }
+}
+function aiSumToNotes(p){
+  const r=p.aiSum; if(!r) return; ensureRte(p);
+  const pr=s=>s?' (s. '+esc(pageRef(p,+s))+')':'';
+  const li=a=>(a||[]).map(x=>'<li>'+esc(x.t)+pr(x.s)+'</li>').join('');
+  const html='<h2>Yapay zekâ özeti</h2><p>'+esc(r.ozet)+'</p><ul><li><b>Amaç:</b> '+esc(r.amac)+'</li><li><b>Desen:</b> '+esc(r.desen)+'</li><li><b>Örneklem:</b> '+esc(r.orneklem)+'</li>'+(r.olcumler?'<li><b>Ölçümler:</b> '+esc(r.olcumler)+'</li>':'')+'</ul>'
+    +(r.bulgular.length?'<h3>Bulgular</h3><ul>'+li(r.bulgular)+'</ul>':'')+(r.sinirliliklar.length?'<h3>Sınırlılıklar</h3><ul>'+li(r.sinirliliklar)+'</ul>':'')
+    +(r.alintilar.length?'<h3>Alıntılanabilir</h3>'+r.alintilar.map(x=>'<blockquote><p>“'+esc(x.t)+'”'+pr(x.s)+'</p></blockquote>').join(''):'')+'<p><br></p>';
+  p.notesHtml=rteClean((p.notesHtml||'')+html); p.notes=htmlToMd(p.notesHtml); save(); renderNote(); toast('Özet Notlar\'a eklendi');
+}
+function aiSumToKunye(p){
+  const r=p.aiSum; if(!r) return; const set=[];
+  const put=(k,v,label)=>{ v=String(v||'').trim(); if(!v||/belirtilmemiş/i.test(v)) return; if(p[k]&&p[k]!==v&&!confirm(label+' alanı dolu:\n"'+p[k]+'"\n\nYapay zekânın önerisiyle değiştirilsin mi?\n"'+v+'"')) return; if(p[k]!==v){ p[k]=v; set.push(label); } };
+  put('sample',r.orneklem,'Örneklem'); put('measures',r.olcumler,'Ölçekler'); if(r.n) put('n',r.n,'Toplam N');
+  save(); renderNote(); toast(set.length?set.join(', ')+' güncellendi':'Değişiklik yok');
+}
+function aiSumToEs(p){
+  const r=p.aiSum; if(!r||!r.etkiler.length) return; p.es=p.es||[]; let n=0;
+  r.etkiler.forEach(e=>{ if(p.es.some(x=>x.outcome===e.sonuc&&String(x.value)===String(e.deger))) return; p.es.push({id:uid(),outcome:e.sonuc,type:['r','d','g','OR','beta'].includes(e.tur)?e.tur:'other',value:e.deger,lo:e.alt,hi:e.ust,n:e.n}); n++; });
+  if(r.n&&!p.n) p.n=r.n;
+  save(); renderNote(); toast(n?n+' etki büyüklüğü Veri çıkarımına eklendi; değerleri makaleden kontrol et':'Hepsi zaten ekli');
+}
+
 /* ---------- Veri çıkarımı (meta-analiz) ---------- */
 const ES_TYPES=[['r','r (korelasyon)'],['d','Cohen d'],['g','Hedges g'],['OR','Odds oranı'],['beta','β (standart)'],['other','Diğer']];
 const num=v=>{ const x=parseFloat(String(v==null?'':v).replace(',','.')); return isFinite(x)?x:null; };
@@ -2438,7 +2560,7 @@ function renderNote(){
   const esN=(p.es||[]).length, rc=robChip(p);
   const extSec=foldSec('ext','Veri çıkarımı','<div id="extBox">'+extHtml(p)+'</div>','<span class="kline">'+(esN?esN+' etki büyüklüğü':'')+(p.n?(esN?' · ':'')+'N = '+esc(p.n):'')+'</span>',p);
   const robSec=foldSec('rob','Yanlılık riski','<div id="robBox">'+robHtml(p)+'</div>','<span class="kline">'+rc.replace(/<[^>]+>/g,'')+'</span>',p);
-  el.innerHTML=ptabsHtml(p)+'<div class="inner">'+retr+foldSec('kunye','Künye',head,kline,p)+findSec+notesSec+extSec+robSec+hlSec+absSec
+  el.innerHTML=ptabsHtml(p)+'<div class="inner">'+retr+foldSec('kunye','Künye',head,kline,p)+findSec+notesSec+aiSumSec(p)+extSec+robSec+hlSec+absSec
    +foldSec('tags','Etiketler','<div class="chips" id="tagBox"></div>','',p)
    +'<details class="fold sec" data-fold="links"'+(isFolded('links',p)?'':' open')+'><summary>Bağlantılar <small>('+links.length+')</small></summary>'
    +links.map(l=>{ const o=byId(l.from===p.id?l.to:l.from); const t=typeOf(l.type); return '<button class="lkrow" data-act="lk" data-id="'+l.id+'"><b><i class="dot" style="--dc:'+t.color+'"></i>'+esc(t.name)+' <span>'+(l.from===p.id?'→':'←')+' '+esc(o?shortLabel(o):'?')+'</span></b><span>'+esc(l.reason)+'</span></button>'; }).join('')
@@ -2551,6 +2673,11 @@ np.addEventListener('click',async e=>{
   const card=b.closest('.hcard'); const h=card&&p&&p.hl.find(x=>x.id===card.dataset.id);
   if(act==='add') return openAdd();
   if(!p) return;
+  if(act==='aisum'){ runAiSum(p); return; }
+  if(act==='aisum-notes'){ aiSumToNotes(p); return; }
+  if(act==='aisum-kunye'){ aiSumToKunye(p); return; }
+  if(act==='aisum-es'){ aiSumToEs(p); return; }
+  if(act==='aisum-go'){ goPage(+b.dataset.pg); return; }
   if(act==='esadd'){ p.es=p.es||[]; p.es.push({id:uid(),outcome:'',type:'r',value:'',lo:'',hi:'',n:''}); save(); $('#extBox',np).innerHTML=extHtml(p); const r=$$('#extBox [data-k="outcome"]',np).pop(); if(r) r.focus(); return; }
   if(act==='esdel'){ p.es=(p.es||[]).filter(x=>x.id!==b.dataset.id); save(); $('#extBox',np).innerHTML=extHtml(p); return; }
   if(extraAct(act,b,p)) return;
@@ -3504,6 +3631,7 @@ async function syncVault(){
       S.ui.vaultMd=live; }
     const haveImg=new Set(await DESK.listImgs()); for(const id of b.imgIds){ if(!haveImg.has(id)){ const u=await imgGet(id); if(u) await DESK.putImg(id,u); } }
     await DESK.prune({pdfIds:b.pdfIds,imgIds:b.imgIds}); VAULT.last=Date.now(); S.ui.lastBackup=VAULT.last;
+    bulkOaPdfs(); /* PDF'i olmayan açık erişim makaleler arka planda indirilir; bir sonraki eşitlemede klasöre yazılır */
   }catch(e){ VAULT.err=String((e&&e.message)||e); }
   finally{ VAULT.busy=false; updVaultUi(); if(VAULT.dirty){ VAULT.dirty=false; scheduleVault(); } }
 }
@@ -3691,6 +3819,7 @@ async function cloudInit(){
     CLOUD.api={
       signIn:()=>Au.signInWithPopup(auth,new Au.GoogleAuthProvider()),
       signOut:()=>Au.signOut(auth),
+      token:()=>auth.currentUser?auth.currentUser.getIdToken():null,
       listen(uid,cb,onErr,since){
         /* Yalnızca bilinen en yeni u'dan sonrakiler okunur: her açılışta bütün belgeleri okumak ücretsiz kotayı tüketirdi */
         const subs=Object.entries(COL).map(([pre,col])=>{ let first=true;
