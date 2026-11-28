@@ -539,9 +539,12 @@
     .sheet-body { flex: 1 1 auto; overflow-y: auto; overscroll-behavior: contain; padding: 2px 16px 14px; }
     .sheet-foot { padding: 10px 16px 12px; border-top: 1px solid var(--line-color); }
     .sheet-foot:empty { display: none; }
-    .ai-toggle { color: var(--text-muted); background: var(--bg-surface); transition: color .15s, background-color .15s; }
-    .ai-toggle:hover { color: var(--text-title); }
-    .ai-toggle.is-on { color: var(--neon-violet); background: color-mix(in srgb, var(--neon-violet) 16%, transparent); }
+    /* Arama kutusunun içinde yuvarlak, yumuşak anahtar (köşeli blok değil) */
+    .ai-toggle { margin: 4px; padding: 4px 9px; border-radius: 999px; border: 0; color: var(--text-muted); background: transparent; transition: color .15s, background-color .15s, box-shadow .15s; }
+    .ai-toggle:hover { color: var(--text-title); background: var(--bg-surface-2); }
+    .ai-toggle.is-on { color: var(--neon-violet); background: color-mix(in srgb, var(--neon-violet) 12%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--neon-violet) 30%, transparent); }
+    .ai-toggle:focus { outline: none; }
+    .ai-toggle:focus-visible { box-shadow: 0 0 0 2px var(--neon-violet); }
     .ai-toggle.is-busy svg { animation: aiPulse 1s ease-in-out infinite; }
     @keyframes aiPulse { 50% { opacity: .35; } }
     @media (prefers-reduced-motion: reduce) { .ai-toggle.is-busy svg { animation: none; } }
@@ -709,7 +712,7 @@
 
             <button id="aiModeBtn" type="button" onclick="toggleAiMode()" aria-pressed="false"
               title="Yapay zekâ araması: açıkken ne aradığını cümleyle yaz; sorgu hazırlanır ve sonuçlar anlatımına göre sıralanır"
-              class="ai-toggle shrink-0 h-full px-2.5 flex items-center gap-1 border-l border-[var(--line-color)] text-[11px] font-semibold">
+              class="ai-toggle shrink-0 flex items-center gap-1 text-[11px] font-semibold">
               <i data-lucide="wand-sparkles" class="w-4 h-4"></i><span class="hidden sm:inline">AI</span>
             </button>
             <button 
