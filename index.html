@@ -4943,7 +4943,71 @@ ${art.abstractText}
               ${has ? Object.entries({ sade: 'Sade', lisans: 'Lisans', uzman: 'Uzman' }).map(([k, n]) => `<button onclick="runAiExplain(${jsArg(art.id)}, ${jsArg(k)})" class="px-3 min-h-[36px] rounded-xl glass-pill hover:text-white text-xs flex items-center gap-1.5">${k === 'sade' ? ic('wand-sparkles', 'w-3.5 h-3.5 text-[var(--neon-violet)]') : ''}<span>${n}</span></button>`).join('') : ''}
             </div>
             <div id="aiExplainOut" class="text-[13.5px] leading-relaxed text-[var(--text-body)]">${has ? '<span class="text-[12px] text-[var(--text-muted)]">Bir düzey seç; özet o düzeyde Türkçe anlatılır. Yalnızca özete dayanır.</span>' : '<span class="text-[12px] text-[var(--text-muted)]">Bu kaydın özeti yok; anlatım için özet gerekli.</span>'}</div>
+          </div>
+          ${has ? aiAskHtml(art) : ''}`;
+    }
+
+    // MAKALEYE SOR (İnceleme çekmecesi): yalnızca özete dayanır; geçmiş bu oturumda tutulur. Tam metinle sormak Atlas'ta.
+    const aiAskMem = {};   // makale id -> [{ q, a, none }]
+    const AI_ASK_CHIPS = ['Örneklem ve yöntem ne?', 'Ana bulgu ne?', 'Benim konumla ilgili mi: '];
+    function aiAskLogHtml(id) {
+      return (aiAskMem[id] || []).map(x => `<div class="space-y-1">
+          <div class="ml-auto w-fit max-w-[88%] px-3 py-1.5 rounded-2xl rounded-br-md bg-white/[0.06] text-[13px] font-medium title-ergonomic">${escapeHtml(x.q)}</div>
+          <div class="text-[13.5px] leading-relaxed whitespace-pre-wrap ${x.none ? 'italic text-[var(--text-muted)]' : 'text-[var(--text-body)]'}">${escapeHtml(x.a)}</div>
+        </div>`).join('');
+    }
+    function aiAskHtml(art) {
+      const n = (aiAskMem[art.id] || []).length;
+      return `
+          <div class="pt-3 border-t border-white/[0.07] space-y-2" id="aiAskBox">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-[10px] font-mono uppercase tracking-wider text-slate-400">Makaleye sor</span>
+              <span class="flex-1"></span>
+              <button onclick="sendToAtlas(${jsArg(art.id)}, true)" class="text-[11.5px] text-[var(--text-muted)] hover:text-white flex items-center gap-1" title="Makaleyi Okuma Atlası'na al; PDF'le birlikte tam metin üzerinden sorabilirsin">${ic('book-open-check', 'w-3.5 h-3.5')}<span>Tam metinle sormak için Atlas'a al</span></button>
+            </div>
+            <div id="aiAskLog" class="space-y-3">${aiAskLogHtml(art.id)}</div>
+            <div id="aiAskChips" class="flex flex-wrap gap-1.5 ${n ? 'hidden' : ''}">${AI_ASK_CHIPS.map(c => `<button onclick="aiAskChip(${jsArg(art.id)}, ${jsArg(c)})" class="px-2.5 min-h-[32px] rounded-xl glass-pill hover:text-white text-[12px]">${escapeHtml(c.replace(/:\s*$/, '…'))}</button>`).join('')}</div>
+            <div class="flex items-end gap-2">
+              <textarea id="aiAskIn" rows="1" maxlength="600" placeholder="Bu makale hakkında bir soru sor…" onkeydown="if(event.key==='Enter'&&!event.shiftKey&&!event.isComposing){event.preventDefault();runAiAsk(${jsArg(art.id)});}" oninput="this.style.height='auto';this.style.height=Math.min(this.scrollHeight,140)+'px'" class="flex-1 resize-none min-h-[38px] px-3 py-2 rounded-xl bg-white/[0.04] border border-white/[0.08] text-[13.5px] text-[var(--text-body)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--neon-violet)]"></textarea>
+              <button id="aiAskBtn" onclick="runAiAsk(${jsArg(art.id)})" class="px-3 min-h-[38px] rounded-xl neon-violet-active text-xs font-semibold flex items-center gap-1.5">${ic('send', 'w-3.5 h-3.5')}<span>Sor</span></button>
+            </div>
+            <div class="text-[11px] text-[var(--text-muted)]">Yalnızca özete dayanır; özette olmayanı söyler, uydurmaz.</div>
           </div>`;
+    }
+    function aiAskChip(id, q) {
+      const t = document.getElementById('aiAskIn'); if (!t) return;
+      if (/:\s*$/.test(q)) { t.value = q; t.focus(); t.setSelectionRange(q.length, q.length); return; }
+      t.value = q; runAiAsk(id);
+    }
+    async function runAiAsk(id) {
+      const art = articleMap.get(id) || vaultList.find(v => v.id === id);
+      const t = document.getElementById('aiAskIn'), log = document.getElementById('aiAskLog'), btn = document.getElementById('aiAskBtn');
+      if (!art || !t || !log || btn.disabled) return;
+      const q = t.value.trim().slice(0, 600); if (!q) { t.focus(); return; }
+      if (!aiAvailable()) { aiPending = () => { closeAiModal(); runAiAsk(id); }; openAiModal('key'); return; }
+      const hist = aiAskMem[id] = aiAskMem[id] || [];
+      const prev = hist.slice(-4).map(x => `Soru: ${x.q}\nCevap: ${x.a}`).join('\n\n');
+      t.value = ''; t.style.height = ''; btn.disabled = true; t.disabled = true;
+      document.getElementById('aiAskChips')?.classList.add('hidden');
+      log.insertAdjacentHTML('beforeend', `<div id="aiAskPending" class="space-y-1"><div class="ml-auto w-fit max-w-[88%] px-3 py-1.5 rounded-2xl rounded-br-md bg-white/[0.06] text-[13px] font-medium title-ergonomic">${escapeHtml(q)}</div><div class="text-[12px] text-[var(--text-muted)]">Yanıtlanıyor…</div></div>`);
+      try {
+        const { out } = await geminiCall({
+          system: 'Sen bir psikoloji araştırma asistanısın. Kullanıcı bir makale hakkında soru soruyor; elinde yalnızca makalenin başlığı, künyesi ve özeti var. YALNIZCA bunlara dayan; sayı, örneklem, ölçek ya da bulgu uydurma. Yanıt özette yoksa "ozetteYok" alanını true yap ve bunu açıkça söyle; tam metinde olabileceğini belirt. Yalnızca soruya gerçekten yardımcı olacaksa genel alan bilgisini "Genel bilgi olarak:" diye ayırarak kısaca ekle; değilse ekleme. Kullanıcı makalenin kendi konusuyla ilgisini sorarsa özete dayanarak dürüstçe değerlendir. Türkçe, açık ve kısa yanıt ver (en çok 2 kısa paragraf ya da madde listesi).',
+          prompt: `Başlık: ${art.title}\nYazarlar: ${(art.authors || []).slice(0, 6).join(', ')}\nDergi: ${art.journalName || '?'} (${art.pubYear || '?'})\nÖzet: ${String(art.abstractText).replace(/\s+/g, ' ').slice(0, 4000)}${prev ? `\n\nÖnceki konuşma:\n${prev}` : ''}\n\nYeni soru: ${q}`,
+          schema: { type: 'OBJECT', properties: { cevap: { type: 'STRING' }, ozetteYok: { type: 'BOOLEAN' } }, required: ['cevap'] },
+          temperature: 0.2
+        });
+        hist.push({ q, a: String(out.cevap || '').trim().slice(0, 3000) || 'Yanıt alınamadı.', none: !!out.ozetteYok });
+        if (hist.length > 12) hist.splice(0, hist.length - 12);
+        if (document.getElementById('aiAskLog') === log) log.innerHTML = aiAskLogHtml(id);
+      } catch (e) {
+        document.getElementById('aiAskPending')?.remove();
+        if (document.getElementById('aiAskLog') === log) log.insertAdjacentHTML('beforeend', `<div class="text-[13px] text-[#ff8a8a]">${escapeHtml(aiErrorText(e))}</div>`);
+        if (t.isConnected && !t.value) t.value = q;
+        if (e.code === 'badkey') { aiPending = () => { closeAiModal(); runAiAsk(id); }; openAiModal('key'); }
+      } finally {
+        if (btn.isConnected) { btn.disabled = false; t.disabled = false; t.focus(); }
+      }
     }
 
     async function runAiExplain(id, level) {
