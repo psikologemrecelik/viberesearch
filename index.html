@@ -661,7 +661,7 @@
       }
     }
   </style>
-  <link rel="prefetch" href="atlas.html?v=28" />
+  <link rel="prefetch" href="atlas.html?v=29" />
 </head>
 <body class="min-h-screen font-sans antialiased pb-24 md:pb-12">
 
@@ -3475,6 +3475,12 @@ ${art.abstractText}
       return /\.pdf($|[?#])/i.test(u) ? u : '';
     }
 
+    // Bütün açık erişim PDF kopyaları (yayıncı, arşiv, arXiv/OSF...): biri inmezse Atlas sıradakini dener
+    function atlasPdfUrls(art) {
+      const u = [atlasPdfUrl(art), ...(art.oaLocations || []).filter(l => l.pdf).map(l => l.url)].filter(Boolean);
+      return [...new Set(u)].slice(0, 6);
+    }
+
     function upsertAtlasPaper(art, st) {
       st.folders = Array.isArray(st.folders) ? st.folders : ['Genel Okumalar'];
       const targetFolder = art.folder || ((isVaultMode && activeVaultCollection !== 'ALL') ? activeVaultCollection : 'Genel Okumalar');
@@ -3488,6 +3494,7 @@ ${art.abstractText}
         // Eski kayıtlara sonradan eklenen alanlar (özet, açık erişim PDF bağlantısı) tamamlanır
         if (!existing.abstract) existing.abstract = atlasAbstract(art);
         if (!existing.oaPdf) existing.oaPdf = atlasPdfUrl(art);
+        if (!existing.oaPdfs || !existing.oaPdfs.length) existing.oaPdfs = atlasPdfUrls(art);
         if (!existing.fpage && art.firstPage) existing.fpage = String(art.firstPage);
         if (art.retracted) existing.retracted = true;
         return { paper: existing, added: false };
@@ -3530,6 +3537,7 @@ ${art.abstractText}
         summary: '',
         abstract: atlasAbstract(art),
         oaPdf: atlasPdfUrl(art),
+        oaPdfs: atlasPdfUrls(art),
         fpage: art.firstPage ? String(art.firstPage) : '',
         retracted: !!art.retracted,
         surprise: '',
@@ -3557,7 +3565,7 @@ ${art.abstractText}
           const win = frame.contentWindow;
           try {
             if (win && win.location && /index\.html/i.test(win.location.pathname)) {
-              frame.src = 'atlas.html?v=28';
+              frame.src = 'atlas.html?v=29';
               showVibeFromAtlas();
               return;
             }
@@ -3568,7 +3576,7 @@ ${art.abstractText}
             try { fn(win); } catch (e) {}
           }
         });
-        frame.src = 'atlas.html?v=28';
+        frame.src = 'atlas.html?v=29';
       }
     }
 
@@ -3842,6 +3850,17 @@ ${art.abstractText}
       showToast(added
         ? 'Makale Okuma Atlası\'na eklendi ("Atlas\'ta Aç" ile doğrudan gidebilirsiniz).'
         : 'Makale zaten Okuma Atlası\'nda kayıtlı.');
+      // Açık erişimse PDF arka planda Atlas'a indirilir (makaleyi açmayı beklemeden)
+      if (!paper.hasPdf && (paper.oaPdf || (paper.oaPdfs && paper.oaPdfs.length))) {
+        ensureAtlasFrameLoaded(win => {
+          try {
+            win.__atlas.syncFromStorage();
+            Promise.resolve(win.__atlas.fetchOaFromVibe(paper.id)).then(r => {
+              if (r === 'ok') showToast('Açık erişim PDF Atlas\'a indirildi.');
+            }).catch(() => {});
+          } catch (e) {}
+        });
+      }
     }
 
     function sendCollectionToAtlas() {

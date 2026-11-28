@@ -1640,7 +1640,7 @@ function loadWorkerGlobal(){ return new Promise(res=>{ if(window.pdfjsWorker) re
 const R={doc:null,pid:null,pages:[],scale:1,obs:null,tok:0,laidOut:false};
 function showDrop(on,title,msg){ $('#drop').hidden=!on; if(on){ $('#dropT').textContent=title||'Bu makalenin PDF\'ini bırak'; $('#dropP').textContent=msg||'PDF yalnızca bu tarayıcıda saklanır, hiçbir yere gönderilmez.'; $('#btnPick').hidden=!!msg;
     const p=P(), doi=p&&String(p.doi||'').trim().replace(/^https?:\/\/(dx\.)?doi\.org\//i,'');
-    $('#btnOaPdf').hidden=!!msg||!p||!(p.oaPdf||doi);
+    $('#btnOaPdf').hidden=!!msg||!p||!(p.oaPdf||(p.oaPdfs&&p.oaPdfs.length)||doi);
     $('#lnkDoi').hidden=!!msg||!doi; if(doi) $('#lnkDoi').href='https://doi.org/'+doi;
     if(!msg&&p) autoOaPdf(p);
     const ttl=p&&String(p.title||'').trim(), showS=!msg&&!!ttl;
@@ -1759,15 +1759,24 @@ $('#btnAskAuthor').onclick=()=>{
 };
 /* Açık erişim PDF'i: önce kayıtlı adres, yoksa DOI ile OpenAlex'ten bulunur. Yayıncı tarayıcıdan indirmeye (CORS) izin vermezsa sayfa yeni sekmede açılır. */
 function oaKey(){ try{ return (localStorage.getItem('vibepsych_openalex_key')||'').trim(); }catch(e){ return ''; } }
-async function findOaPdf(p){
-  if(p.oaPdf) return p.oaPdf;
-  const doi=String(p.doi||'').trim().replace(/^https?:\/\/(dx\.)?doi\.org\//i,''); if(!doi) return '';
-  const k=oaKey(); const r=await fetch('https://api.openalex.org/works/doi:'+encodeURIComponent(doi)+'?select=best_oa_location,open_access'+(k?'&api_key='+encodeURIComponent(k):''));
-  if(r.status===429) throw new Error('kota');
-  if(!r.ok) return '';
-  const w=await r.json(); const u=(w.best_oa_location&&w.best_oa_location.pdf_url)||'';
-  if(u){ p.oaPdf=u; save(); }
-  return u;
+/* Aday sırası: yayıncı ve arşiv kopyaları önce, PubMed Central en sona (sunucudan gelen isteğe PDF yerine sayfa döndürür) */
+function oaOrder(urls){ const u=[...new Set((urls||[]).filter(x=>x&&/^https?:\/\//i.test(x)))]; return u.filter(x=>!/ncbi\.nlm\.nih\.gov/i.test(x)).concat(u.filter(x=>/ncbi\.nlm\.nih\.gov/i.test(x))); }
+async function findOaPdfs(p,lookup){
+  let urls=[p.oaPdf,...(Array.isArray(p.oaPdfs)?p.oaPdfs:[])];
+  const doi=String(p.doi||'').trim().replace(/^https?:\/\/(dx\.)?doi\.org\//i,'');
+  if(lookup&&doi){
+    const k=oaKey(); const r=await fetch('https://api.openalex.org/works/doi:'+encodeURIComponent(doi)+'?select=best_oa_location,locations'+(k?'&api_key='+encodeURIComponent(k):''));
+    if(r.status===429&&!urls.some(Boolean)) throw new Error('kota');
+    if(r.ok){ const w=await r.json(); const l=oaOrder([w.best_oa_location,...(w.locations||[])].filter(x=>x&&x.is_oa&&x.pdf_url).map(x=>x.pdf_url));
+      urls=urls.concat(l); if(l.length&&JSON.stringify(l)!==JSON.stringify(p.oaPdfs||[])){ p.oaPdfs=l.slice(0,6); if(!p.oaPdf) p.oaPdf=l[0]; save(); } }
+  }
+  return oaOrder(urls);
+}
+/* Bütün açık erişim kopyalarını sırayla dener; ilk inen PDF makaleye bağlanır. Hepsi başarısızsa son hatayı fırlatır (e.urls ile). */
+async function fetchOaAny(p,lookup){
+  const urls=await findOaPdfs(p,lookup); let last=null;
+  for(const u of urls){ if(p.hasPdf) return true; try{ const ok=await downloadOaPdf(p,u); if(p.oaPdf!==u){ p.oaPdf=u; save(); } return ok; }catch(e){ last=e; } }
+  const err=last||new Error('yok'); err.urls=urls; throw err;
 }
 /* Cloudflare aracısı (firebase-config.js > VIBE_WORKER_URL): açık erişim PDF'i ve Gemini. Kimlik = Firebase giriş kimliği. */
 const WORKER_URL=String(window.VIBE_WORKER_URL||(window.parent!==window&&window.parent.VIBE_WORKER_URL)||'').replace(/\/+$/,'')||null;
@@ -1791,30 +1800,34 @@ async function downloadOaPdf(p,url){
 let bulkBusy=false;
 async function bulkOaPdfs(){
   if(bulkBusy||!navigator.onLine) return; bulkBusy=true; let n=0;
-  try{ for(const p of S.papers){ if(n>=5) break; if(p.hasPdf||!p.oaPdf||OA_TRIED.has(p.id)) continue; OA_TRIED.add(p.id); n++; try{ await downloadOaPdf(p,p.oaPdf); }catch(e){} } }
+  try{ for(const p of S.papers){ if(n>=5) break; if(p.hasPdf||!(p.oaPdf||(p.oaPdfs&&p.oaPdfs.length))||OA_TRIED.has(p.id)) continue; OA_TRIED.add(p.id); n++; try{ await fetchOaAny(p,false); }catch(e){} } }
   finally{ bulkBusy=false; }
 }
 /* Yeni cihaz / bulut eşitlemesi: PDF'i olmayan makalede bilinen açık erişim adresi varsa bir kez sessizce denenir (OpenAlex'e istek atılmaz) */
 const OA_TRIED=new Set();
-async function autoOaPdf(p){
-  if(!p||p.hasPdf||!p.oaPdf||OA_TRIED.has(p.id)||!navigator.onLine) return;
+async function autoOaPdf(p,quiet){
+  if(!p||p.hasPdf||!(p.oaPdf||(p.oaPdfs&&p.oaPdfs.length))||OA_TRIED.has(p.id)||!navigator.onLine) return false;
   OA_TRIED.add(p.id);
-  try{ const ok=await downloadOaPdf(p,p.oaPdf); if(P()===p){ toast(ok?'Açık erişim PDF kendiliğinden getirildi':'Açık erişim PDF bu oturumda açık'); openPdf(); } }catch(e){}
+  try{ const ok=await fetchOaAny(p,false); if(P()===p){ if(!quiet) toast(ok?'Açık erişim PDF kendiliğinden getirildi':'Açık erişim PDF bu oturumda açık'); openPdf(); } return true; }catch(e){ return false; }
+}
+/* VibePsych'tan "Atlas'a Al": PDF arka planda, makale açılmadan indirilir */
+async function fetchOaFromVibe(id){
+  const p=S.papers.find(x=>x.id===id); if(!p) return 'yok'; if(p.hasPdf) return 'var';
+  return (await autoOaPdf(p,true))?'ok':'yok';
 }
 $('#btnOaPdf').onclick=async()=>{
   const p=P(); if(!p) return; const b=$('#btnOaPdf'), old=b.textContent; b.disabled=true; b.textContent='Aranıyor…';
-  let url='';
   try{
-    url=await findOaPdf(p);
-    if(!url){ toast('Bu makale için açık erişim PDF bulunamadı'); return; }
     b.textContent='İndiriliyor…';
+    const ok=await fetchOaAny(p,true);
     if(P()!==p) return;
-    const ok=await downloadOaPdf(p,url);
     toast(ok?'Açık erişim PDF eklendi':'PDF bu oturumda açık, kalıcı kaydedilemedi'); openPdf();
   }catch(e){
-    if(e&&e.message==='kota'){ toast('OpenAlex günlük kotası dolu; VibePsych\'ta API anahtarı ekleyebilirsin'); }
-    else if(url){ window.open(url,'_blank','noopener'); toast('Yayıncı otomatik indirmeye izin vermiyor. Açılan sekmeden PDF\'i indirip buraya sürükle.'); }
-    else toast('Açık erişim PDF aranamadı');
+    const urls=(e&&e.urls)||[];
+    if(e&&e.message==='kota') toast('OpenAlex günlük kotası dolu; VibePsych\'ta API anahtarı ekleyebilirsin');
+    else if(!urls.length) toast('Bu makale için açık erişim PDF bulunamadı');
+    else if(e.message==='cors'){ window.open(urls[0],'_blank','noopener'); toast(WORKER_URL?'Otomatik indirme için Google ile giriş yap. PDF şimdilik yeni sekmede açıldı; indirip buraya sürükle.':'Yayıncı otomatik indirmeye izin vermiyor. Açılan sekmeden PDF\'i indirip buraya sürükle.'); }
+    else { window.open(urls[0],'_blank','noopener'); toast((urls.length>1?urls.length+' kopyanın hiçbiri inmedi':'Yayıncı indirmeye izin vermedi')+' ('+e.message+'). Açılan sekmeden PDF\'i indirip buraya sürükle.'); }
   }finally{ b.disabled=false; b.textContent=old; }
 };
 const pane=$('#pdfScroll');
@@ -3865,7 +3878,12 @@ function syncFromStorage(focusId){
       ext.papers.forEach(ep=>{
         const cur=byId(ep.id);
         if(!cur){ S.papers.push(ep); if(ep.folder) ensureFolder(ep.folder); changed=true; }
-        else if(ep.folder&&cur.folder!==ep.folder){ cur.folder=ep.folder; ensureFolder(ep.folder); changed=true; }
+        else{
+          if(ep.folder&&cur.folder!==ep.folder){ cur.folder=ep.folder; ensureFolder(ep.folder); changed=true; }
+          /* Sonradan bulunan açık erişim adresleri eski kayda da geçer */
+          if(!cur.oaPdf&&ep.oaPdf){ cur.oaPdf=ep.oaPdf; changed=true; }
+          if((!cur.oaPdfs||!cur.oaPdfs.length)&&ep.oaPdfs&&ep.oaPdfs.length){ cur.oaPdfs=ep.oaPdfs; changed=true; }
+        }
       });
       const tgtId=focusId||(ext.ui&&ext.ui.paperId);
       if(tgtId&&byId(tgtId)){
@@ -3922,7 +3940,7 @@ mirrorGet().then(j=>{
   toastLong('Son değişikliklerin tarayıcı deposuna yazılamamıştı; notların yedek veritabanından geri yüklendi. Veri > Tam yedek indir ile yedek al.');
 });
 window.__cloud={CLOUD,cloudApply,cloudPush,cloudLocal,cloudOnUser,cloudSignOutWipe,overList,signIn:()=>CLOUD.api&&CLOUD.api.signIn()};
-window.__atlas={S,SIM,M,R,SR,IDX,goScreen,fitMap,zoomAt,setSpace,setFolder,openFolders,vis,buildVault,syncVault,VAULT,fold,needleOf,syncFromStorage,activateFromVibe,suspendForVibe};
+window.__atlas={S,SIM,M,R,SR,IDX,goScreen,fitMap,zoomAt,setSpace,setFolder,openFolders,vis,buildVault,syncVault,VAULT,fold,needleOf,syncFromStorage,activateFromVibe,suspendForVibe,fetchOaFromVibe};
 })();
 </script>
 

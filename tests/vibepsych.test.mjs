@@ -34,7 +34,7 @@ function load(src, names, extra = {}) {
 }
 
 const A = load(ATLAS, ['impAuthor', 'impDoi', 'impPage', 'parseRis', 'parseMedline', 'TEX_ACC', 'texClean', 'parseBib', 'parseRecords',
-  'num', 'esConv', 'kappa2', 'cloudHash', 'impTitleKey', 'impDoiKey', 'esc', 'termRegex', 'hlTerms', 'termCount', 'prismaSvg']);
+  'num', 'esConv', 'kappa2', 'cloudHash', 'impTitleKey', 'impDoiKey', 'esc', 'termRegex', 'hlTerms', 'termCount', 'prismaSvg', 'oaOrder']);
 const CURRENT_YEAR = new Date().getFullYear();
 const V = load(INDEX, ['TR_MONTHS', 'shortPubDate', 'APA_PROPER', 'apaSentenceCase', 'aiQuoteOk', 'aiPrefilter', 'hasWildcard'], { CURRENT_YEAR });
 
@@ -231,4 +231,9 @@ test('hasWildcard: joker yalnızca tırnak dışında sayılır', () => {
   assert.equal(V.hasWildcard('rumination AND sleep'), false);
   assert.equal(V.hasWildcard('"what is it?" AND sleep'), false);
   assert.equal(V.hasWildcard(''), false);
+});
+
+test('oaOrder: kopyalar tekilleşir, PubMed Central en sona gider', () => {
+  const r = A.oaOrder(['https://pmc.ncbi.nlm.nih.gov/a.pdf', 'https://osf.io/x', '', 'https://osf.io/x', 'ftp://x', 'https://arxiv.org/pdf/1']);
+  assert.equal(r.join(' '), 'https://osf.io/x https://arxiv.org/pdf/1 https://pmc.ncbi.nlm.nih.gov/a.pdf');
 });
