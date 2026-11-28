@@ -1,7 +1,7 @@
 // VibePsych + Okuma Atlası hizmet çalışanı: uygulama internetsiz açılabilsin, ana ekrana kurulabilsin.
 // Sayfalar (HTML) her zaman önce ağdan istenir (güncellemeler hemen gelsin); ağ yoksa son kopya açılır.
 // Kütüphaneler ve fontlar önbellekten verilir, arkada yenilenir. Veri API'leri (OpenAlex, Crossref, Firebase) hiç önbelleğe alınmaz.
-const VERSION = 'vp-2026-11-28-9';
+const VERSION = 'vp-2026-11-28-10';
 const SHELL = [
   './', './index.html', './atlas.html', './firebase-config.js', './manifest.webmanifest', './icon.svg',
   './vendor/pdf.min.js', './vendor/pdf.worker.min.js', './vendor/fonts.css'
@@ -20,7 +20,9 @@ self.addEventListener('activate', e => {
 async function networkFirst(req) {
   const cache = await caches.open(VERSION);
   try {
-    const res = await fetch(req);
+    // GitHub Pages HTML'yi 10 dk önbellekte tutar (max-age=600); no-cache ile her açılışta ETag ile doğrulanır, yayından hemen sonra eski sürüm gelmez
+    // (gezinme isteğine RequestInit verilemez; aynı adres yeni bir istekle alınır)
+    const res = req.mode === 'navigate' ? await fetch(req.url, { cache: 'no-cache', credentials: 'same-origin' }) : await fetch(req, { cache: 'no-cache' });
     if (res && res.ok) cache.put(req, res.clone());
     return res;
   } catch (err) {
