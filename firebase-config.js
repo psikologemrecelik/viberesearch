@@ -12,7 +12,7 @@ window.VIBE_FIREBASE_CONFIG = {
 };
 // Cloudflare aracısı (isteğe bağlı, bkz. CLOUDFLARE-KURULUM.md): açık erişim PDF'lerini getirir ve Gemini'yi
 // sunucudaki gizli anahtarla çağırır. Yalnızca aracıdaki izin listesinde olan Google hesapları kullanabilir.
-window.VIBE_WORKER_URL = null; // ör. "https://vibepsych.<hesap>.workers.dev"
+window.VIBE_WORKER_URL = "https://vibepsych.emrecelik2614.workers.dev";
 /* Örnek:
 window.VIBE_FIREBASE_CONFIG = {
   apiKey: "AIza...",
