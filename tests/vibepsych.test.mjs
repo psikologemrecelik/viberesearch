@@ -36,7 +36,7 @@ function load(src, names, extra = {}) {
 const A = load(ATLAS, ['impAuthor', 'impDoi', 'impPage', 'parseRis', 'parseMedline', 'TEX_ACC', 'texClean', 'parseBib', 'parseRecords',
   'num', 'esConv', 'kappa2', 'cloudHash', 'impTitleKey', 'impDoiKey', 'esc', 'termRegex', 'hlTerms', 'termCount', 'prismaSvg']);
 const CURRENT_YEAR = new Date().getFullYear();
-const V = load(INDEX, ['TR_MONTHS', 'shortPubDate', 'APA_PROPER', 'apaSentenceCase', 'aiQuoteOk'], { CURRENT_YEAR });
+const V = load(INDEX, ['TR_MONTHS', 'shortPubDate', 'APA_PROPER', 'apaSentenceCase', 'aiQuoteOk', 'aiPrefilter'], { CURRENT_YEAR });
 
 // ---------- Sözdizimi ve kurallar ----------
 const inlineScripts = html => [...html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi)].map(m => m[1]);
@@ -180,4 +180,18 @@ test('yapay zekâ alıntısı yalnızca özette geçiyorsa kabul edilir', () => 
   assert.equal(V.aiQuoteOk('Rumination Predicted', abs), true);
   assert.equal(V.aiQuoteOk('rumination caused insomnia', abs), false);
   assert.equal(V.aiQuoteOk('', abs), false);
+});
+
+test('kademeli arama: yerel eleme kavram gruplarına ve istenmeyen terimlere uyar', () => {
+  const A1 = { id: 1, title: 'Rumination and sleep in adolescents', abstractText: 'Adolescent rumination predicted insomnia over two years.' };
+  const A2 = { id: 2, title: 'Rumination in adults', abstractText: 'Adult rumination and depression; no sleep measures.' }; // ergen grubu yok (bir grup eksik olabilir)
+  const A3 = { id: 3, title: 'Mindfulness at work', abstractText: 'Employees practised mindfulness.' };          // iki grup eksik -> elenir
+  const A4 = { id: 4, title: 'A review of rumination and sleep in youth', abstractText: 'We review rumination and sleep in adolescents.' }; // başlıkta istenmeyen
+  const A5 = { id: 5, title: 'Sleep and rumination', abstractText: '' };                                        // özet yok -> elenmez
+  const r = V.aiPrefilter([A1, A2, A3, A4, A5], ['rumination|repetitive negative thinking', 'sleep|insomnia', 'adolescen*|youth|teen*'], ['review']);
+  const kept = r.kept.map(k => k.a.id), dropped = r.dropped.map(d => d.a.id);
+  assert.equal([...dropped].sort().join(','), '3,4');
+  assert.equal(kept[0], 1);
+  assert.ok(kept.includes(2) && kept.includes(5));
+  assert.equal(V.aiPrefilter([A3], [], []).kept.length, 1); // grup yoksa kimse elenmez
 });
