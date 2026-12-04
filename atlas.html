@@ -20,6 +20,7 @@
   --g1:#6ea8ff; --g2:#a98bff; --g3:#ff8fd0;
   --danger:#ff7a90; --ok:#4ee3a1;
   --k-yontem:110 168 255; --k-bulgu:78 227 161; --k-sinir:255 138 122; --k-alinti:255 209 102; --k-sonra:197 139 255;
+  --k-msari:255 235 59; --k-myesil:105 240 174; --k-mpembe:255 128 171; --k-mmavi:128 216 255;
   --l-destek:#4ee3a1; --l-curut:#ff7a90; --l-genislet:#6ea8ff; --l-yontem:#ffb454; --l-yapi:#c58bff; --l-kuram:#4fd6e6;
   --pdf-filter:invert(.9) hue-rotate(180deg) contrast(.92);
   --shadow:0 18px 60px rgba(0,0,0,.55);
@@ -92,13 +93,22 @@ main{flex:1;min-height:0;position:relative}
 .pgind input{width:52px;font:500 12px var(--font-mono);background:var(--surface);border:1px solid var(--accent);border-radius:6px;padding:2px 4px;color:var(--fg);text-align:center}
 .pdfscroll{flex:1;overflow:auto;background:var(--pdfstage);position:relative;overscroll-behavior:contain}
 #pages{padding:8px 0 40px}
-.page{position:relative;margin:16px auto;background:var(--pagebg);box-shadow:0 6px 30px rgba(0,0,0,.35);border-radius:3px}
-.page canvas{display:block;filter:var(--pdf-filter);border-radius:3px}
-.pdfpane.orig .page canvas{filter:none}
+.page{position:relative;margin:16px auto;background:var(--pagebg);box-shadow:0 6px 30px rgba(0,0,0,.35);border-radius:3px;isolation:isolate}
+.page canvas{display:block;filter:none;border-radius:3px}
 .pdfpane.orig .page{background:#fff}
+.pdfpane.orig .page canvas{filter:none}
+.pdfpane.sepia .page{background:#f5ecd7}
+.pdfpane.sepia .page canvas{filter:sepia(.24) contrast(.96) brightness(.97)}
+.pdfpane.darkpdf .page{background:#12151d}
+.pdfpane.darkpdf .page canvas{filter:invert(.9) hue-rotate(180deg) contrast(.92)}
 .hl-layer{position:absolute;inset:0;z-index:2;pointer-events:none}
-.hl{position:absolute;border-radius:2px;background:rgb(var(--c)/.38);transition:background .2s}
+.hl{position:absolute;border-radius:2px;background:rgb(var(--c)/.46);transition:background .2s;mix-blend-mode:multiply}
+.hl.k-m-sari{background:rgb(var(--c)/.62)}
+.pdfpane.darkpdf .hl:not(.hl-ul){mix-blend-mode:screen;background:rgb(var(--c)/.34)}
 .hl.flash{background:rgb(var(--c)/.8);box-shadow:0 0 18px rgb(var(--c)/.9)}
+.hl-ul{background:transparent!important;border-bottom:2.2px solid #e53935;border-radius:0;mix-blend-mode:normal!important;box-sizing:border-box}
+.pdfpane.darkpdf .hl-ul{border-bottom-color:#ff5252}
+.hl-ul.flash{background:rgba(229,57,53,.18)!important;box-shadow:0 2px 12px rgba(229,57,53,.55)}
 .tl{position:absolute;inset:0;overflow:hidden;line-height:1;z-index:3}
 .tl span,.tl br{color:transparent;position:absolute;white-space:pre;cursor:text;transform-origin:0 0}
 .tl ::selection{background:rgb(var(--k-yontem)/.5)}
@@ -107,11 +117,20 @@ main{flex:1;min-height:0;position:relative}
 .drop.over>div{border-color:var(--accent);box-shadow:0 0 44px -6px var(--glow)}
 .drop h2{font:600 17px var(--font-display);margin:0}
 .drop p{margin:0;color:var(--muted)}
-.selbar{position:fixed;z-index:50;display:flex;gap:4px;padding:5px;border-radius:14px;background:var(--surface-2);border:1px solid var(--line);box-shadow:var(--shadow)}
-.selbar button{display:flex;align-items:center;gap:6px;padding:6px 10px;border-radius:9px;font-size:12px;font-weight:500;white-space:nowrap}
+.selbar{position:fixed;z-index:50;display:flex;flex-direction:column;gap:4px;padding:6px;border-radius:14px;background:var(--surface-2);border:1px solid var(--line);box-shadow:var(--shadow);max-width:min(94vw,560px)}
+.selrow{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.selrow+.selrow{padding-top:4px;border-top:1px solid var(--line)}
+.selbar button{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:9px;font-size:12px;font-weight:500;white-space:nowrap}
 .selbar button:hover{background:rgb(var(--c)/.22)}
+.selbar button.selact:hover{background:var(--surface)}
+.selbar button.selact-ai{color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,transparent)}
+.selbar button.selact-ai:hover{background:color-mix(in srgb,var(--accent) 22%,transparent)}
+.selbar .selsw{width:10px;height:10px;border-radius:3px;background:rgb(var(--k-msari));box-shadow:0 0 0 1px rgba(0,0,0,.22);display:inline-block;flex:none}
+.selbar .selul{display:inline-flex;flex-direction:column;align-items:center;line-height:1;font:700 12px/1 var(--font-ui);border-bottom:2.2px solid #e53935;padding:0 1px 1px}
 .selbar i,.kd{width:9px;height:9px;border-radius:50%;background:rgb(var(--c));display:inline-block;flex:none;box-shadow:0 0 10px rgb(var(--c)/.7)}
 .k-yontem{--c:var(--k-yontem)}.k-bulgu{--c:var(--k-bulgu)}.k-sinir{--c:var(--k-sinir)}.k-alinti{--c:var(--k-alinti)}.k-sonra{--c:var(--k-sonra)}
+.k-m-sari{--c:var(--k-msari)}.k-m-yesil{--c:var(--k-myesil)}.k-m-pembe{--c:var(--k-mpembe)}.k-m-mavi{--c:var(--k-mmavi)}
+.pinpop .uldot{width:15px;height:15px;border-radius:50%;display:inline-grid;place-items:center;font:700 10px/1 var(--font-ui);border:1.5px solid #e53935;color:#e53935;text-decoration:underline;text-decoration-color:#e53935}
 
 .notepane{flex:0 0 var(--notew,clamp(380px,40vw,620px));overflow:auto;overscroll-behavior:contain}
 .inner{display:flex;flex-direction:column;gap:24px;padding:20px 20px 48px}
@@ -366,7 +385,8 @@ mark.m{background:rgb(255 209 102/.38);color:inherit;border-radius:3px;padding:0
 
 /* PDF içinde bulunan kelime */
 .fm-layer{position:absolute;inset:0;z-index:2;pointer-events:none}
-.fm{position:absolute;border-radius:2px;background:rgb(255 209 102/.42);box-shadow:0 0 0 1px rgb(255 209 102/.6);mix-blend-mode:normal}
+.fm{position:absolute;border-radius:2px;background:rgb(255 209 102/.48);box-shadow:0 0 0 1px rgb(255 209 102/.6);mix-blend-mode:multiply}
+.pdfpane.darkpdf .fm{mix-blend-mode:screen;background:rgb(255 209 102/.36)}
 .fm.cur{background:rgb(255 150 60/.55);box-shadow:0 0 0 2px rgb(255 150 60/.95),0 0 20px rgb(255 150 60/.75)}
 .findbar{position:absolute;top:10px;right:24px;z-index:8;display:flex;align-items:center;gap:4px;padding:5px 6px 5px 12px;border-radius:12px;background:var(--surface-2);border:1px solid var(--line);box-shadow:var(--shadow)}
 .findbar input{width:min(200px,38vw);background:transparent;border:0;outline:none;padding:4px 0}
@@ -439,7 +459,9 @@ mark.m{background:rgb(255 209 102/.38);color:inherit;border-radius:3px;padding:0
 .rte ul.cl>li::before{content:'';position:absolute;left:0;top:.35em;width:15px;height:15px;border-radius:4px;border:1.5px solid var(--muted);cursor:pointer}
 .rte ul.cl>li[data-checked="true"]{opacity:.55} /* üstü çizili değil: Chrome yeni satıra stil olarak taşıyordu */
 .rte ul.cl>li[data-checked="true"]::before{background:var(--accent);border-color:var(--accent);box-shadow:inset 0 0 0 2px var(--surface)}
-.rte blockquote{margin:0 0 8px;padding:2px 14px;border-left:3px solid var(--accent);color:var(--muted)}
+.rte blockquote{margin:8px 0 12px;padding:10px 14px;border:1px solid color-mix(in srgb,var(--accent) 28%,var(--line));border-left:3.5px solid var(--accent);border-radius:10px;background:color-mix(in srgb,var(--accent) 8%,var(--surface-2));color:var(--fg);box-shadow:0 2px 8px rgba(0,0,0,.08)}
+.rte blockquote p:last-child{margin-bottom:0}
+.rte blockquote .qmeta{font-size:12px;color:var(--muted)}
 .rte a{color:var(--accent);text-decoration:underline;text-underline-offset:2px}
 .rte a.wl{text-decoration:none;border-bottom:1px dashed var(--accent);cursor:pointer}
 .rte hr{border:0;border-top:1px solid var(--line);margin:14px 0}
@@ -462,7 +484,8 @@ mark.m{background:rgb(255 209 102/.38);color:inherit;border-radius:3px;padding:0
   #pdfToolFind{display:none} /* telefonda PDF içi arama yerine üstteki Ara sekmesi */
   .papersw{font-size:13px;padding:5px 9px}
   #notePane .btn.sm,.delpaper{min-height:36px}
-  #toneSeg{display:none}
+  #toneSeg{order:5;padding:1px}
+  #toneSeg button{padding:3px 7px;font-size:11.5px;min-height:32px}
   /* Telefonda PDF çubuğu iki düzenli satır: [makale | PDF/Notlar] ve [araç ... yakınlaştırma] */
   .papersw{order:1;flex:1 1 0;min-width:0;max-width:none}
   #mobSeg{order:2}
@@ -739,6 +762,32 @@ mark.texc{background:color-mix(in srgb,var(--danger) 30%,transparent)}
 .fsel{border:0;background:var(--surface-2);color:var(--fg);padding:4px 8px;border-radius:8px;font-size:12px;font-weight:500;max-width:170px;outline:none;cursor:pointer}
 .frow{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--surface)}
 .frow b{flex:1;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* Seçili metin AI ve Tek Makale Obsidian diyalogları */
+#dlgSelAi,#dlgObsidian{width:min(620px,calc(100vw - 24px))}
+.selai-head,.obs-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.selai-head h2,.obs-head h2{margin-right:auto}
+.selai-quote{margin:0;padding:10px 14px;border:1px solid color-mix(in srgb,var(--accent) 28%,var(--line));border-left:3.5px solid var(--accent);border-radius:10px;background:var(--surface);font-size:13px;line-height:1.55;max-height:150px;overflow:auto;color:var(--fg)}
+.selai-quote small{display:block;margin-top:4px;color:var(--muted)}
+.selai-keybox{display:flex;flex-direction:column;gap:8px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--surface)}
+.selai-keybox .row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.selai-chips{display:flex;flex-wrap:wrap;gap:6px}
+.selai-chips .chip{cursor:pointer;font-size:12px;padding:4px 10px}
+.selai-chips .chip:hover{border-color:var(--accent);background:var(--surface-2)}
+.selai-thread{display:flex;flex-direction:column;gap:10px;max-height:min(38vh,300px);overflow:auto;padding-right:2px}
+.selai-msg{display:flex;flex-direction:column;gap:6px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--surface)}
+.selai-msg .q{font-weight:600;font-size:13px;color:var(--accent)}
+.selai-msg .a{font-size:13.5px;line-height:1.6;white-space:pre-wrap;color:var(--fg)}
+.selai-msg .acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.obs-summary{display:flex;flex-direction:column;gap:6px;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--surface)}
+.obs-summary b{font:600 14px var(--font-display);line-height:1.35}
+.obs-meta{display:flex;gap:8px;flex-wrap:wrap;font-size:12px;color:var(--muted)}
+.obs-meta code{font:500 11.5px var(--font-mono);background:var(--surface-2);padding:2px 6px;border-radius:6px;color:var(--fg)}
+.obs-opts{display:flex;flex-direction:column;gap:8px}
+.obs-opts label.chk{display:flex;gap:8px;align-items:flex-start;font-size:13px;color:var(--fg);cursor:pointer}
+.obs-opts label.chk.dis{opacity:.5;cursor:not-allowed}
+.obs-status{font-size:12.5px;color:var(--muted);padding:8px 10px;border-radius:10px;background:var(--surface);border:1px solid var(--line)}
+.obs-status.ok{border-color:color-mix(in srgb,var(--ok) 50%,var(--line));color:var(--fg)}
+.obs-status.err{border-color:color-mix(in srgb,var(--danger) 50%,var(--line));color:var(--danger)}
 .notepane,.pdfscroll,.mx,.srbody{scrollbar-width:thin;scrollbar-color:var(--line) transparent}
 #app{transition:opacity .16s ease}
 #app.atlas-leaving{opacity:0;pointer-events:none}
@@ -794,7 +843,7 @@ mark.texc{background:color-mix(in srgb,var(--danger) 30%,transparent)}
           <button class="btn sm" id="pdfToolFind" title="PDF içinde ara (Ctrl F)" aria-label="PDF içinde ara"><svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>
           <span class="grow"></span>
           <div class="seg mobsw" id="mobSeg"><button data-m="pdf" aria-pressed="true">PDF</button><button data-m="notes" aria-pressed="false">Notlar</button></div>
-          <div class="seg" id="toneSeg" title="PDF tonu"><button data-tone="dark" aria-pressed="true">Koyu PDF</button><button data-tone="orig" aria-pressed="false">Orijinal</button></div>
+          <div class="seg" id="toneSeg" title="PDF arka plan ve yazı modu"><button data-tone="orig" aria-pressed="false" title="Beyaz sayfa, siyah yazı">Beyaz</button><button data-tone="sepia" aria-pressed="false" title="Göz yormayan sıcak sepya">Sepya</button><button data-tone="dark" aria-pressed="true" title="Akşam için koyu PDF">Koyu</button></div>
           <span class="rowbreak" aria-hidden="true"></span><button class="btn sm" id="zOut" aria-label="Uzaklaştır">−</button><button class="pgind" id="pgInd" title="Sayfaya git" aria-label="Sayfaya git">–</button><button class="btn sm" id="zIn" aria-label="Yakınlaştır">+</button>
         </div>
         <div class="stage"><div class="pdfscroll" id="pdfScroll">
@@ -1018,6 +1067,63 @@ mark.texc{background:color-mix(in srgb,var(--danger) 30%,transparent)}
   </div>
 </dialog>
 
+<dialog id="dlgSelAi">
+  <div class="dlg">
+    <div class="selai-head">
+      <h2>Seçili Metni AI'a Sor</h2>
+      <button class="btn sm" type="button" id="selAiKeyToggle">API Anahtarı</button>
+      <button class="btn sm" type="button" id="selAiClose">Kapat</button>
+    </div>
+    <div class="selai-keybox" id="selAiKeyBox" hidden>
+      <small id="selAiKeyHint">Yanıt yalnızca seçtiğin parça için Gemini ile üretilir.</small>
+      <div class="row">
+        <input class="in" type="password" id="selAiKeyIn" placeholder="Gemini API anahtarı (AIza...)" autocomplete="off">
+        <button class="btn sm primary" type="button" id="selAiKeySave">Kaydet</button>
+        <button class="btn sm danger" type="button" id="selAiKeyClear" hidden>Sil</button>
+      </div>
+    </div>
+    <blockquote class="selai-quote"><span id="selAiQuote"></span><small id="selAiMeta"></small></blockquote>
+    <div class="selai-chips" id="selAiChips">
+      <button class="chip" type="button" data-sq="Bu parçayı sade ve anlaşılır Türkçe ile açıkla.">Sadeleştir</button>
+      <button class="chip" type="button" data-sq="Bu parçayı akıcı ve akademik Türkçe'ye çevir.">Türkçeye çevir</button>
+      <button class="chip" type="button" data-sq="Bu parçadaki istatistikleri, ölçümleri veya yöntemi açıkla.">İstatistiği açıkla</button>
+      <button class="chip" type="button" data-sq="Bu parçadaki iddianın yöntemsel gücünü ve olası sınırlılıklarını değerlendir.">Eleştirel değerlendir</button>
+    </div>
+    <div class="selai-thread" id="selAiThread"></div>
+    <div class="field">
+      <textarea class="in" id="selAiIn" rows="2" placeholder="Sadece bu seçili parça hakkında soru sor (Enter ile gönder)..."></textarea>
+      <div class="actions"><small class="muted" id="selAiBusy" hidden>Yanıt hazırlanıyor…</small><span class="grow"></span><button class="btn primary" type="button" id="selAiSend">Sor</button></div>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="dlgObsidian">
+  <div class="dlg">
+    <div class="obs-head">
+      <h2>Obsidian'a Aktar (Tek Makale)</h2>
+      <button class="btn sm" type="button" id="obsCloseBtn">Kapat</button>
+    </div>
+    <div class="obs-summary" id="obsSummary"></div>
+    <div class="field" id="obsFsBox" hidden>
+      <label>Obsidian Vault klasörü <small>(tarayıcıda hatırlanır)</small></label>
+      <div class="doi"><input class="in" id="obsVaultName" readonly placeholder="Henüz Vault klasörü seçilmedi"><button class="btn" type="button" id="obsPickVault">Klasör seç</button></div>
+      <div class="actions" id="obsReconnRow" hidden><button class="btn sm primary" type="button" id="obsReconnectVault">İzni yenile</button><button class="btn sm" type="button" id="obsForgetVault">Bağlantıyı kaldır</button><span class="grow"></span></div>
+      <div class="field"><label for="obsSubDir">Vault içi alt klasör</label><input class="in" id="obsSubDir" placeholder="Makaleler"></div>
+    </div>
+    <div class="obs-opts">
+      <label class="chk" id="obsWithPdfLbl"><input type="checkbox" id="obsWithPdf" checked> PDF dosyasını da yanına kaydet ve nota göm (![[...pdf]])</label>
+      <label class="chk"><input type="checkbox" id="obsWithMarks"> Saf fosfor ve kırmızı altı çizili yerleri de nota ekle</label>
+      <label class="chk"><input type="checkbox" id="obsOpenAfter"> Aktarımdan sonra Obsidian'da aç (obsidian://)</label>
+    </div>
+    <div class="obs-status" id="obsStatus">Hazır: Yalnızca bu makalenin notu, görselleri ve PDF'i aktarılır.</div>
+    <div class="actions" style="flex-wrap:wrap">
+      <button class="btn primary" type="button" id="obsWriteBtn">Vault'a Aktar</button>
+      <button class="btn" type="button" id="obsDlBtn">MD + PDF İndir</button>
+      <button class="btn" type="button" id="obsCopyBtn">Markdown Kopyala</button>
+    </div>
+  </div>
+</dialog>
+
 <script src="vendor/pdf.min.js"></script>
 <script src="firebase-config.js"></script>
 <script>
@@ -1031,6 +1137,8 @@ const tr=s=>String(s||'').toLocaleLowerCase('tr');
 
 /* ---------- Sabitler ---------- */
 const KINDS=[{id:'yontem',name:'Yöntem'},{id:'bulgu',name:'Bulgu'},{id:'sinir',name:'Sınırlılık'},{id:'alinti',name:'Alıntılık'},{id:'sonra',name:'Sonra bak'}];
+const MARK_KINDS=[{id:'m-sari',name:'Sarı'},{id:'m-yesil',name:'Yeşil'},{id:'m-pembe',name:'Pembe'},{id:'m-mavi',name:'Mavi'}];
+const isVisualOnly=h=>!!(h&&(h.type==='mark'||h.type==='underline'));
 const SECTIONS=[{kind:'yontem',title:'Yöntem'},{kind:'bulgu',title:'Bulgular'},{kind:'sinir',title:'Sınırlılıklar'},{kind:'alinti',title:'Alıntılık cümleler'},{kind:'sonra',title:'Sonra bak'}];
 const METHODS=['Deneysel','Yarı-deneysel','Korelasyonel / kesitsel','Boylamsal','Nitel','Derleme','Meta-analiz','Kuramsal','Ölçek geliştirme','Diğer'];
 const DEF_TYPES=[
@@ -1859,6 +1967,7 @@ function drawHl(pg){
   p.hl.filter(h=>h.page===pg.n).forEach(h=>{
     if(h.type==='pin'){ const r=h.rects[0], d=document.createElement('div'); d.className='pin k-'+h.kind; d.dataset.id=h.id; d.title=h.comment||'Not'; d.style.cssText='left:'+r.x*100+'%;top:'+r.y*100+'%'; if(pg.pinEl) pg.pinEl.append(d); return; }
     if(h.type==='area'){ const d=document.createElement('div'); d.className='area k-'+h.kind; d.dataset.id=h.id; d.style.cssText=css(h.rects[0]); pg.hlEl.append(d); return; }
+    if(h.type==='underline'){ h.rects.forEach(r=>{ const d=document.createElement('div'); d.className='hl hl-ul'; d.dataset.id=h.id; d.style.cssText=css(r); pg.hlEl.append(d); }); return; }
     h.rects.forEach(r=>{ const d=document.createElement('div'); d.className='hl k-'+h.kind; d.dataset.id=h.id; d.style.cssText=css(r); pg.hlEl.append(d); });
   });
 }
@@ -1885,7 +1994,15 @@ function zoomPdf(f){
   const tok=++R.tok; layoutPages(tok).then(()=>{ sc.scrollTop=ratio*sc.scrollHeight; });
 }
 $('#zIn').onclick=()=>zoomPdf(1.2); $('#zOut').onclick=()=>zoomPdf(1/1.2);
-function setTone(t){ S.ui.tone=t; save(); $('#pdfpane').classList.toggle('orig',t==='orig'); $$('#toneSeg button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.tone===t))); }
+function setTone(t){
+  const tone=(t==='orig'||t==='sepia'||t==='dark')?t:'dark';
+  S.ui.tone=tone; save();
+  const pp=$('#pdfpane');
+  pp.classList.toggle('orig',tone==='orig');
+  pp.classList.toggle('sepia',tone==='sepia');
+  pp.classList.toggle('darkpdf',tone==='dark');
+  $$('#toneSeg button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.tone===tone)));
+}
 $('#toneSeg').onclick=e=>{ const b=e.target.closest('button'); if(b) setTone(b.dataset.tone); };
 
 /* PDF ekleme */
@@ -1993,8 +2110,15 @@ pane.addEventListener('drop',e=>{ const f=e.dataTransfer&&e.dataTransfer.files[0
 
 /* Seçim ve vurgu */
 const selbar=$('#selbar');
-selbar.innerHTML=KINDS.map(k=>'<button class="k-'+k.id+'" data-k="'+k.id+'"><i></i>'+k.name+'</button>').join('')
-  +'<button data-cite title="Seçili metni APA metin içi atıfla kopyala"><svg class="ico" style="width:14px;height:14px" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>Alıntı kopyala</button>';
+selbar.innerHTML='<div class="selrow">'
+  +'<button class="selact" data-sel="mark" title="Alıntılamadan yalnızca metnin üstünü fosforla"><span class="selsw"></span>Fosforla</button>'
+  +'<button class="selact" data-sel="underline" title="Metnin altını kırmızı çiz"><span class="selul">A</span>Kırmızı Çiz</button>'
+  +'<button class="selact" data-sel="quote" title="Seçili parçayı Notlar bölümüne kutucuklu alıntı olarak ekle"><svg class="ico" style="width:14px;height:14px" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M8 10h8M8 14h5"/></svg>Notlara Alıntıla</button>'
+  +'<button class="selact selact-ai" data-sel="ai" title="Yalnızca bu seçili kısmı AI\'a sor"><svg class="ico" style="width:14px;height:14px" viewBox="0 0 24 24"><path d="M12 3l1.9 5.6L19.5 10.5l-5.6 1.9L12 18l-1.9-5.6L4.5 10.5l5.6-1.9Z"/></svg>AI\'a Sor</button>'
+  +'<button class="selact" data-cite title="Seçili metni APA metin içi atıfla kopyala"><svg class="ico" style="width:14px;height:14px" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>Alıntı kopyala</button>'
+  +'</div><div class="selrow">'
+  +KINDS.map(k=>'<button class="k-'+k.id+'" data-k="'+k.id+'"><i></i>'+k.name+'</button>').join('')
+  +'</div>';
 /* APA metin içi atıf: 1 yazar Soyad, 2 yazar Soyad & Soyad, 3+ Soyad vd. */
 /* PDF sayfası -> derginin basılı sayfası (Künye'deki ilk sayfa). İlk sayfa sayı değilse (ör. e0123) null. */
 function printedPage(p,pdfPage){ const f=String(p&&p.fpage||'').trim(); return /^\d+$/.test(f)&&pdfPage?String(+f+pdfPage-1):null; }
@@ -2037,8 +2161,23 @@ document.addEventListener('selectionchange',()=>{ clearTimeout(selT); selT=setTi
 selbar.addEventListener('mousedown',e=>e.preventDefault());
 selbar.addEventListener('click',e=>{
   const b=e.target.closest('button'); if(!b||!pendingSel) return; const p=P(); if(!p) return;
-  if(b.hasAttribute('data-cite')){ const pp=printedPage(p,pendingSel.page); copy('“'+pendingSel.text+'” '+inTextCite(p,pp||pendingSel.page),pp?'Alıntı kopyalandı (dergi sayfası '+pp+')':'Alıntı kopyalandı. Sayfa PDF sayfası; Künye\'ye ilk sayfayı yazarsan dergi sayfası kullanılır.'); getSelection().removeAllRanges(); hideSel(); return; }
-  const h={id:uid(),page:pendingSel.page,kind:b.dataset.k,text:pendingSel.text,rects:pendingSel.rects.map(({x,y,w,h})=>({x,y,w,h})),comment:''};
+  const snap={page:pendingSel.page,text:pendingSel.text,rects:pendingSel.rects.map(({x,y,w,h})=>({x,y,w,h}))};
+  const act=b.dataset.sel;
+  if(act==='mark'){
+    const kind=S.ui.lastMark||'m-sari';
+    p.hl.push({id:uid(),type:'mark',kind,page:snap.page,text:snap.text,rects:snap.rects,comment:''});
+    save(); getSelection().removeAllRanges(); hideSel(); redrawAllHl();
+    toast('Fosforlandı · rengi değiştirmek için üstüne tıkla'); return;
+  }
+  if(act==='underline'){
+    p.hl.push({id:uid(),type:'underline',kind:'ul-red',page:snap.page,text:snap.text,rects:snap.rects,comment:''});
+    save(); getSelection().removeAllRanges(); hideSel(); redrawAllHl();
+    toast('Altı kırmızı çizildi'); return;
+  }
+  if(act==='quote'){ getSelection().removeAllRanges(); hideSel(); quoteSelectionToNotes(p,snap); return; }
+  if(act==='ai'){ getSelection().removeAllRanges(); hideSel(); openSelAiDlg(p,snap); return; }
+  if(b.hasAttribute('data-cite')){ const pp=printedPage(p,snap.page); copy('“'+snap.text+'” '+inTextCite(p,pp||snap.page),pp?'Alıntı kopyalandı (dergi sayfası '+pp+')':'Alıntı kopyalandı. Sayfa PDF sayfası; Künye\'ye ilk sayfayı yazarsan dergi sayfası kullanılır.'); getSelection().removeAllRanges(); hideSel(); return; }
+  const h={id:uid(),page:snap.page,kind:b.dataset.k,text:snap.text,rects:snap.rects,comment:''};
   p.hl.push(h); save(); getSelection().removeAllRanges(); hideSel(); redrawAllHl(); renderCards();
   toast('Karta eklendi · s.'+h.page+' · '+KINDS.find(k=>k.id===h.kind).name);
 });
@@ -2046,7 +2185,10 @@ $('#pdfScroll').addEventListener('click',e=>{
   const pin=e.target.closest('.pin'); if(pin){ openPop(pin.dataset.id,pin); return; }
   const sel=getSelection(); if(sel&&!sel.isCollapsed) return; const pageEl=e.target.closest('.page'); if(!pageEl) return;
   const pr=pageEl.getBoundingClientRect(), x=(e.clientX-pr.left)/pr.width, y=(e.clientY-pr.top)/pr.height; const p=P(); if(!p) return;
-  const h=p.hl.find(h=>h.page===+pageEl.dataset.n&&h.rects.some(r=>x>=r.x&&x<=r.x+r.w&&y>=r.y&&y<=r.y+r.h)); if(h) flashCard(h.id);
+  const h=p.hl.find(h=>h.page===+pageEl.dataset.n&&h.rects.some(r=>x>=r.x&&x<=r.x+r.w&&y>=r.y&&y<=r.y+r.h));
+  if(!h) return;
+  if(isVisualOnly(h)){ const el=document.querySelector('.page [data-id="'+h.id+'"]'); openPop(h.id,el); }
+  else flashCard(h.id);
 });
 function flashCard(id){ const c=$('.hcard[data-id="'+id+'"]'); if(!c) return; if(innerWidth<=820) setMob('notes'); c.scrollIntoView({block:'center',behavior:'smooth'}); c.classList.add('flash'); setTimeout(()=>c.classList.remove('flash'),1400); }
 function goToHl(id){
@@ -2095,7 +2237,15 @@ $('#pdfScroll').addEventListener('pointerdown',e=>{
 const pop=document.createElement('div'); pop.className='pinpop'; pop.hidden=true; document.body.append(pop);
 function openPop(id,anchor){
   const p=P(), h=p&&p.hl.find(x=>x.id===id); if(!h) return;
-  const a=anchor||document.querySelector('.page .pin[data-id="'+id+'"],.page .area[data-id="'+id+'"]'); const r=a?a.getBoundingClientRect():{right:420,top:200};
+  const a=anchor||document.querySelector('.page [data-id="'+id+'"]'); const r=a?a.getBoundingClientRect():{right:420,top:200};
+  if(isVisualOnly(h)){
+    const mdots=MARK_KINDS.map(k=>'<button class="k-'+k.id+'" data-pm="'+k.id+'" aria-pressed="'+(h.type==='mark'&&k.id===h.kind)+'" aria-label="'+k.name+'" title="'+k.name+'" style="width:16px;height:16px;border-radius:50%;background:rgb(var(--c));opacity:'+(h.type==='mark'&&k.id===h.kind?1:.55)+'"></button>').join('')
+      +'<button class="uldot" data-pm="ul-red" aria-pressed="'+(h.type==='underline')+'" title="Kırmızı Altı Çizili">A</button>';
+    pop.innerHTML='<div class="row"><div class="pens" style="padding:0">'+mdots+'</div><span class="grow"></span><button class="btn sm danger" data-pd="1">Sil</button></div>'
+      +'<div class="row" style="gap:6px"><button class="btn sm" data-pq="1" style="flex:1">Notlara Alıntıla</button><button class="btn sm" data-pai="1" style="flex:1">AI\'a Sor</button><button class="btn sm" data-pc="1">Kapat</button></div>';
+    pop.dataset.id=id; pop.hidden=false; const w=pop.offsetWidth,hh=pop.offsetHeight;
+    pop.style.left=clamp(r.right+8,8,innerWidth-w-8)+'px'; pop.style.top=clamp(r.top-10,8,innerHeight-hh-8)+'px'; return;
+  }
   const dots=KINDS.map(k=>'<button class="k-'+k.id+'" data-pk="'+k.id+'" aria-pressed="'+(k.id===h.kind)+'" aria-label="'+k.name+'" title="'+k.name+'" style="width:15px;height:15px;border-radius:50%;background:rgb(var(--c));opacity:'+(k.id===h.kind?1:.5)+'"></button>').join('');
   pop.innerHTML='<textarea class="in" id="popTa" rows="3" placeholder="Notunu yaz">'+esc(h.comment)+'</textarea><div class="row"><div class="pens" style="padding:0">'+dots+'</div><span class="grow"></span><button class="btn sm danger" data-pd="1">Sil</button><button class="btn sm" data-pc="1">Tamam</button></div>';
   pop.dataset.id=id; pop.hidden=false; const w=pop.offsetWidth,hh=pop.offsetHeight;
@@ -2106,7 +2256,10 @@ pop.addEventListener('input',e=>{ if(e.target.id!=='popTa') return; const p=P(),
 pop.addEventListener('click',e=>{
   const p=P(), h=p&&p.hl.find(x=>x.id===pop.dataset.id); if(!h) return;
   if(e.target.closest('[data-pc]')){ pop.hidden=true; return; }
-  if(e.target.closest('[data-pd]')){ if(h.type==='area') imgDel(h.id); p.hl=p.hl.filter(x=>x!==h); save(); pop.hidden=true; redrawAllHl(); renderCards(); return; }
+  if(e.target.closest('[data-pd]')){ const idx=p.hl.indexOf(h), wasVis=isVisualOnly(h); if(h.type==='area') imgDel(h.id); p.hl=p.hl.filter(x=>x!==h); save(); pop.hidden=true; redrawAllHl(); renderCards(); if(wasVis) toastUndo('İşaret silindi',()=>{ p.hl.splice(Math.min(idx,p.hl.length),0,h); save(); if(P()===p) redrawAllHl(); }); return; }
+  const pm=e.target.closest('[data-pm]'); if(pm){ const m=pm.dataset.pm; if(m==='ul-red'){ h.type='underline'; h.kind='ul-red'; } else { h.type='mark'; h.kind=m; S.ui.lastMark=m; } save(); redrawAllHl(); openPop(h.id); return; }
+  if(e.target.closest('[data-pq]')){ pop.hidden=true; quoteSelectionToNotes(p,{text:h.text||'',page:h.page}); return; }
+  if(e.target.closest('[data-pai]')){ pop.hidden=true; openSelAiDlg(p,{text:h.text||'',page:h.page}); return; }
   const k=e.target.closest('[data-pk]'); if(k){ h.kind=k.dataset.pk; save(); redrawAllHl(); renderCards(); openPop(h.id); }
 });
 document.addEventListener('pointerdown',e=>{ if(!pop.hidden&&!e.target.closest('.pinpop')&&!e.target.closest('.pin')) pop.hidden=true; },true);
@@ -2127,6 +2280,7 @@ function longestShared(own,quotes){
 function setNoteTab(){ renderNote(); }
 function ptabsHtml(p){
   return '<div class="nbar"><span class="ptl">'+esc(shortLabel(p))+(p.title?' · '+esc(p.title):'')+'</span>'
+    +'<button class="btn sm" data-act="obsidian" title="Bu makaleyi notları ve PDF\'i ile birlikte Obsidian\'a aktar"><svg class="ico" style="width:14px;height:14px;vertical-align:-2px;margin-right:4px" viewBox="0 0 24 24"><path d="M12 3l7 4v10l-7 4-7-4V7z"/><path d="M12 3v18M5 7l7 4 7-4"/></svg>Obsidian</button>'
     +'<button class="btn sm" data-act="nfocus" aria-pressed="'+!!S.ui.noteFocus+'" title="Not panelini genişlet / geri al">'+(S.ui.noteFocus?'Daralt':'Odak')+'</button>'
     +'<button class="btn sm" data-act="foldall" title="Tüm bölümleri daralt ya da aç">'+(allFolded()?'Tümünü aç':'Tümünü daralt')+'</button></div>'; }
 /* Katlanabilir bölümler: durum S.ui.fold içinde (true = kapalı) */
@@ -2727,31 +2881,127 @@ document.addEventListener('selectionchange',()=>{ if(rteSel()) rteState(); });
 function toggleFocus(){ if(S.ui.noteFocus){ S.ui.noteW=S.ui.noteFocusPrev||undefined; if(!S.ui.noteW) delete S.ui.noteW; S.ui.noteFocus=false; }
   else { S.ui.noteFocusPrev=S.ui.noteW||Math.round($('#notePane').getBoundingClientRect().width); S.ui.noteW=noteWMax(); S.ui.noteFocus=true; }
   applyNoteW(); save(); relayoutPdf(); renderNote(); }
+/* ---------- Seçili metin için yapay zekâ (yalnızca seçili parça gönderilir) ---------- */
+const SELAI={paperId:null,text:'',page:1,msgs:[],busy:false};
+const SELAI_SCHEMA={type:'OBJECT',properties:{yanit:{type:'STRING'}},required:['yanit']};
+const SELAI_SYSTEM='Sen akademik psikoloji araştırmaları için çalışan dikkatli bir asistansın. Kullanıcı sana bir makaleden yalnızca seçtiği kısa bir bölümü gönderiyor ve o bölüm hakkında soru soruyor. Kurallar: Yanıtını esas olarak seçilen parçaya dayandır; yöntem, terim veya istatistiksel ifadeleri açık, doğru ve anlaşılır Türkçe ile anlat. Makalede veya seçilen parçada geçmeyen örneklem, sayı ya da bulgu uydurma.';
+async function updSelAiKeyUi(autoShow){
+  const key=atlasAiKey();
+  const tok=!key&&WORKER_URL?await workerToken():null;
+  const box=$('#selAiKeyBox'), hint=$('#selAiKeyHint'), clr=$('#selAiKeyClear'), inp=$('#selAiKeyIn');
+  if(inp) inp.value=key;
+  if(clr) clr.hidden=!key;
+  if(hint) hint.textContent=key?'Kişisel Gemini API anahtarın kayıtlı (tarayıcıda saklanır).':tok?'Google oturumu üzerinden bulut yapay zekâ bağlantısı etkin.':'Gemini API anahtarı gerekli. Google AI Studio anahtarını buraya yapıştırabilirsin.';
+  if(autoShow&&!key&&!tok&&box) box.hidden=false;
+}
+function renderSelAiThread(){
+  const box=$('#selAiThread'); if(!box) return;
+  if(!SELAI.msgs.length){ box.innerHTML=''; return; }
+  box.innerHTML=SELAI.msgs.map((m,i)=>'<div class="selai-msg"><div class="q">'+esc(m.q)+'</div><div class="a">'+esc(m.a)+'</div><div class="acts"><button class="btn sm" type="button" data-sa-cp="'+i+'">Kopyala</button><button class="btn sm primary" type="button" data-sa-note="'+i+'">Notlara Ekle (Kutucuk)</button></div></div>').join('');
+  box.scrollTop=box.scrollHeight;
+}
+async function openSelAiDlg(p,snap){
+  if(!p||!snap||!snap.text) return;
+  SELAI.paperId=p.id; SELAI.text=snap.text; SELAI.page=snap.page||1; SELAI.msgs=[]; SELAI.busy=false;
+  $('#selAiQuote').textContent='“'+snap.text+'”';
+  $('#selAiMeta').textContent=shortLabel(p)+' · s.'+pageRef(p,SELAI.page)+(p.title?' · '+p.title:'');
+  $('#selAiIn').value=''; $('#selAiBusy').hidden=true; $('#selAiSend').disabled=false;
+  $('#selAiKeyBox').hidden=true;
+  renderSelAiThread();
+  $('#dlgSelAi').showModal();
+  await updSelAiKeyUi(true);
+  $('#selAiIn').focus();
+}
+async function runSelAi(question){
+  const q=String(question||'').trim(); if(!q||SELAI.busy) return;
+  const p=byId(SELAI.paperId)||P(); if(!p) return;
+  SELAI.busy=true; $('#selAiBusy').hidden=false; $('#selAiSend').disabled=true;
+  const hist=SELAI.msgs.slice(-4).map(m=>'Önceki Soru: '+m.q+'\nÖnceki Yanıt: '+m.a).join('\n\n');
+  const promptText='Makale: '+(p.title||'Adsız')+' ('+(p.authors||'')+', '+(p.year||'')+') · s.'+pageRef(p,SELAI.page)
+    +'\n\nSeçilen metin:\n"""\n'+SELAI.text+'\n"""'
+    +(hist?'\n\nÖnceki konuşma:\n'+hist:'')
+    +'\n\nKullanıcının sorusu: '+q;
+  try{
+    const {out}=await atlasGemini({system:SELAI_SYSTEM,schema:SELAI_SCHEMA,parts:[{text:promptText}],temperature:0.2});
+    const ans=String(out&&out.yanit||'').trim()||'Yanıt alınamadı.';
+    SELAI.msgs.push({q,a:ans});
+    $('#selAiIn').value='';
+    renderSelAiThread();
+  }catch(e){
+    if(e.code==='nokey'){ $('#selAiKeyBox').hidden=false; await updSelAiKeyUi(true); toast('Önce Gemini API anahtarı gir veya Google ile giriş yap'); }
+    else if(e.code==='quota') toast('Gemini kotası doldu; biraz sonra tekrar dene');
+    else if(e.code==='forbidden') toast('API anahtarı veya hesap yetkisiz');
+    else toast('AI yanıt veremedi: '+(e.message||e));
+  }finally{
+    SELAI.busy=false; $('#selAiBusy').hidden=true; $('#selAiSend').disabled=false;
+  }
+}
+function selAiToNotes(i){
+  const m=SELAI.msgs[i], p=byId(SELAI.paperId)||P(); if(!m||!p) return;
+  const pg=pageRef(p,SELAI.page);
+  const ansHtml=String(m.a).split(/\n{2,}/).map(t=>'<p>'+esc(t).replace(/\n/g,'<br>')+'</p>').join('');
+  const html='<blockquote><p><b>Soru (s. '+esc(pg)+'):</b> '+esc(m.q)+'</p><p><i>“'+esc(SELAI.text.replace(/\s+/g,' '))+'”</i></p>'+ansHtml+'</blockquote><p><br></p>';
+  appendToNotesHtml(p,html,'AI yanıtı Notlar\'a kutucuk olarak eklendi');
+}
+$('#selAiClose').onclick=()=>$('#dlgSelAi').close();
+$('#selAiKeyToggle').onclick=()=>{ const b=$('#selAiKeyBox'); b.hidden=!b.hidden; if(!b.hidden) updSelAiKeyUi(false); };
+$('#selAiKeySave').onclick=()=>{
+  const v=($('#selAiKeyIn').value||'').trim();
+  if(!v){ toast('Lütfen geçerli bir Gemini API anahtarı gir'); return; }
+  try{ localStorage.setItem(AI_KEY_LS,v); }catch(e){}
+  updSelAiKeyUi(false); $('#selAiKeyBox').hidden=true; toast('Gemini API anahtarı kaydedildi');
+};
+$('#selAiKeyClear').onclick=()=>{ try{ localStorage.removeItem(AI_KEY_LS); }catch(e){} updSelAiKeyUi(true); toast('Kayıtlı anahtar silindi'); };
+$('#selAiChips').onclick=e=>{ const b=e.target.closest('[data-sq]'); if(b) runSelAi(b.dataset.sq); };
+$('#selAiSend').onclick=()=>runSelAi($('#selAiIn').value);
+$('#selAiIn').addEventListener('keydown',e=>{ if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){ e.preventDefault(); runSelAi($('#selAiIn').value); } });
+$('#selAiThread').onclick=e=>{
+  const cp=e.target.closest('[data-sa-cp]'), nt=e.target.closest('[data-sa-note]');
+  if(cp){ const m=SELAI.msgs[+cp.dataset.saCp]; if(m) copy(m.a,'Yanıt kopyalandı'); return; }
+  if(nt) selAiToNotes(+nt.dataset.saNote);
+};
+/* Notlara kutucuklu HTML ekleme yardımcısı */
+function appendToNotesHtml(p,html,toastMsg){
+  if(!p) return; ensureRte(p);
+  p.notesHtml=rteClean((p.notesHtml||'')+html); p.notes=htmlToMd(p.notesHtml); save();
+  S.ui.fold=Object.assign({},S.ui.fold,{notes:false});
+  if(P()===p){
+    renderNote();
+    if(innerWidth<=820) setMob('notes');
+    const ed=rteEl();
+    if(ed){ ed.focus(); const s=getSelection(); const rg=document.createRange(); rg.selectNodeContents(ed); rg.collapse(false); s.removeAllRanges(); s.addRange(rg); ed.lastElementChild&&ed.lastElementChild.scrollIntoView({block:'center'}); }
+  }
+  toast(toastMsg||'Notlara eklendi');
+}
+function quoteSelectionToNotes(p,snap){
+  if(!p||!snap||!snap.text) return;
+  const pg=pageRef(p,snap.page||1);
+  const html='<blockquote><p>“'+esc(snap.text.replace(/\s+/g,' '))+'” <i>(s. '+esc(pg)+')</i></p></blockquote><p><br></p>';
+  appendToNotesHtml(p,html,'Notlara kutucuklu alıntı eklendi');
+}
 /* Vurgu kartını notlara alıntı olarak ekle */
 function addHlToNotes(h){
-  const p=P(); if(!p||!h) return; ensureRte(p);
-  const pg=pageRef(p,h.page), q=h.text?'<blockquote><p>'+esc(h.text.replace(/\s+/g,' '))+' <i>(s. '+pg+')</i></p></blockquote>':'<p><i>s. '+pg+'</i></p>';
+  const p=P(); if(!p||!h) return;
+  const pg=pageRef(p,h.page), q=h.text?'<blockquote><p>“'+esc(h.text.replace(/\s+/g,' '))+'” <i>(s. '+esc(pg)+')</i></p></blockquote>':'<p><i>s. '+esc(pg)+'</i></p>';
   const c=h.comment&&h.comment.trim()?'<p>'+esc(h.comment.trim())+'</p>':'';
-  p.notesHtml=(p.notesHtml||'')+q+c+'<p><br></p>'; p.notes=htmlToMd(p.notesHtml); save();
-  S.ui.fold=Object.assign({},S.ui.fold,{notes:false}); renderNote();
-  const ed=rteEl(); if(ed){ ed.focus(); const s=getSelection(); const rg=document.createRange(); rg.selectNodeContents(ed); rg.collapse(false); s.removeAllRanges(); s.addRange(rg); ed.lastElementChild&&ed.lastElementChild.scrollIntoView({block:'center'}); }
-  toast('Notlara eklendi');
+  appendToNotesHtml(p,q+c+'<p><br></p>','Notlara kutucuklu alıntı eklendi');
 }
 
 function renderRefs(){
   const p=P(), box=$('#refs'); if(!p||!box) return;
-  const qs=p.hl.filter(x=>x.text&&['bulgu','yontem','alinti'].includes(x.kind)).sort((a,b)=>a.page-b.page||a.rects[0].y-b.rects[0].y);
+  const qs=p.hl.filter(x=>!isVisualOnly(x)&&x.text&&['bulgu','yontem','alinti'].includes(x.kind)).sort((a,b)=>a.page-b.page||a.rects[0].y-b.rects[0].y);
   box.innerHTML=qs.length?qs.map(h=>'<article class="hcard ref k-'+h.kind+'" data-id="'+h.id+'"><header><button class="pgchip" data-act="go" title="PDF\'te göster">s.'+h.page+' · '+esc(KINDS.find(k=>k.id===h.kind).name)+'</button></header><blockquote data-act="open">'+esc(h.text)+'</blockquote></article>').join(''):'<div class="hint">Henüz bulgu, yöntem ya da alıntı olarak işaretlediğin bir yer yok. PDF\'te metni seçip işaretleyebilirsin.</div>';
   const c=$('[data-cnt="refs"]'); if(c) c.textContent=qs.length?'('+qs.length+')':'';
 }
 let cpT=0;
 function copyHint(){
   const p=P(), el=$('#cpHint'); if(!p||!el) return;
-  const qs=p.hl.filter(x=>x.text).map(x=>x.text); const a=longestShared(p.notes,qs), b=longestShared(p.finding,qs), r=a.len>=b.len?a:b;
+  const qs=p.hl.filter(x=>!isVisualOnly(x)&&x.text).map(x=>x.text); const a=longestShared(p.notes,qs), b=longestShared(p.finding,qs), r=a.len>=b.len?a:b;
   el.textContent=r.len>=8?'Alıntıya yakın bir dizi var ('+r.len+' kelime): “'+r.text.slice(0,56)+(r.text.length>56?'…':'')+'”':'';
 }
 function extraAct(act,b,p){
   if(act==='tab'){ return true; }
+  if(act==='obsidian'){ openObsidianDlg(p); return true; }
   if(act==='foldall'){ const to=!allFolded(); S.ui.fold={}; FOLD_KEYS.forEach(k=>S.ui.fold[k]=to); save(); renderNote(); return true; }
   if(act==='nfocus'){ toggleFocus(); return true; }
   if(act==='hlf'){ S.ui.hlFilter=b.dataset.k; save(); $$('.hlf [data-k]',np).forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.k===b.dataset.k))); renderCards(); return true; }
@@ -2779,7 +3029,8 @@ function renderNote(){
    +'<div class="row2"><input class="in" data-f="measures" placeholder="Ölçekler / ölçümler" value="'+esc(p.measures)+'"><input class="in" data-f="fpage" inputmode="numeric" placeholder="İlk sayfa (dergi)" title="Makalenin dergideki ilk sayfası. Alıntılarda PDF sayfası buna göre dergi sayfasına çevrilir. PDF\'in başında kapak sayfası varsa bir eksiğini yaz." aria-label="Dergideki ilk sayfa" value="'+esc(p.fpage)+'"></div></div>';
   const findSec=foldSec('find','Ana bulgu','<textarea class="find" data-f="finding" data-wc="wcf" rows="2" placeholder="Bu makale … gösteriyor.">'+esc(p.finding)+'</textarea>','',p);
   const notesSec=foldSec('notes','Notlar','<div class="rtewrap">'+rteToolbar()+'<input type="file" id="rteImgPick" accept="image/*" hidden><div class="rte" id="rte" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Notlar" spellcheck="true">'+(rteClean(p.notesHtml||'')||'<p><br></p>')+'</div></div><div class="sumfoot"><span class="hint" id="wcn">'+words(p.notes)+' kelime</span><span class="cpnote" id="cpHint"></span></div>','',p);
-  const f=S.ui.hlFilter||'all', cnt=k=>p.hl.filter(h=>k==='all'||h.kind===k).length;
+  const cardHls=p.hl.filter(h=>!isVisualOnly(h));
+  const f=S.ui.hlFilter||'all', cnt=k=>cardHls.filter(h=>k==='all'||h.kind===k).length;
   const hlSec=foldSec('hl','PDF vurguları <small data-cnt="*"></small>','<div class="chips hlf" role="group" aria-label="Vurgu türü">'
     +[['all','Hepsi']].concat(KINDS.map(k=>[k.id,k.name])).map(([k,n])=>'<button class="chip'+(k!=='all'?' k-'+k:'')+'" data-act="hlf" data-k="'+k+'" aria-pressed="'+(f===k)+'">'+(k!=='all'?'<i class="kd"></i>':'')+esc(n)+' <small>'+cnt(k)+'</small></button>').join('')
     +'</div><div class="cards" data-kind="*"></div>','',p);
@@ -2805,11 +3056,12 @@ function cardHtml(h){
 }
 function renderCards(){
   const p=P(); if(!p) return;
-  $$('#notePane .cards').forEach(box=>{ let k=box.dataset.kind; if(k==='*'&&S.ui.hlFilter&&S.ui.hlFilter!=='all') k=S.ui.hlFilter; const hs=(k==='*'?p.hl.slice():p.hl.filter(h=>h.kind===k)).sort((a,b)=>a.page-b.page||a.rects[0].y-b.rects[0].y);
+  const cardHls=p.hl.filter(h=>!isVisualOnly(h));
+  $$('#notePane .cards').forEach(box=>{ let k=box.dataset.kind; if(k==='*'&&S.ui.hlFilter&&S.ui.hlFilter!=='all') k=S.ui.hlFilter; const hs=(k==='*'?cardHls.slice():cardHls.filter(h=>h.kind===k)).sort((a,b)=>a.page-b.page||a.rects[0].y-b.rects[0].y);
     const kn=KINDS.find(x=>x.id===k);
     box.innerHTML=hs.length?hs.map(cardHtml).join(''):'<div class="hint">'+(kn?'PDF\'te metni seç, “'+kn.name+'” de. Not ve Alan araçlarıyla boşluğa da not bırakabilirsin.':'PDF\'te metni seç ya da Not ve Alan araçlarını kullan.')+'</div>';
-    const c=$('[data-cnt="'+box.dataset.kind+'"]',box.closest('details')||box.parentElement); if(c) c.textContent=p.hl.length?'('+p.hl.length+')':'';
-    $$('.hlf [data-k]',np).forEach(x=>{ const sm=$('small',x); if(sm) sm.textContent=p.hl.filter(h=>x.dataset.k==='all'||h.kind===x.dataset.k).length; }); $$('textarea',box).forEach(autosize);
+    const c=$('[data-cnt="'+box.dataset.kind+'"]',box.closest('details')||box.parentElement); if(c) c.textContent=cardHls.length?'('+cardHls.length+')':'';
+    $$('.hlf [data-k]',np).forEach(x=>{ const sm=$('small',x); if(sm) sm.textContent=cardHls.filter(h=>x.dataset.k==='all'||h.kind===x.dataset.k).length; }); $$('textarea',box).forEach(autosize);
     $$('img[data-img]',box).forEach(im=>imgGet(im.dataset.img).then(u=>{ if(u) im.src=u; })); });
 }
 function renderTags(){
@@ -3039,7 +3291,7 @@ function noteEntries(p){
   add('Örneklem','sample',p.sample); add('Ölçümler','measures',p.measures); if(p.notesV!==2){ add('Sınırlılık notu','limits',p.limits); add('Çalışmamla ilişkisi','relation',p.relation); }
   add('Etiketler','tags',(p.tags||[]).join(', '));
   S.themes.forEach(t=>{ const v=(p.themes||{})[t.id]; if(v&&t.name!=='Benim çalışmamla ilişkisi') add('Matris · '+t.name,'theme',v); });
-  p.hl.forEach(h=>{ if(h.text) add('Kart · '+kindName(h.kind)+' · s.'+h.page,'card-text',h.text,{hid:h.id,page:h.page}); if(h.comment) add('Kart notu · s.'+h.page,'card-comment',h.comment,{hid:h.id,page:h.page}); });
+  p.hl.forEach(h=>{ if(isVisualOnly(h)) return; if(h.text) add('Kart · '+kindName(h.kind)+' · s.'+h.page,'card-text',h.text,{hid:h.id,page:h.page}); if(h.comment) add('Kart notu · s.'+h.page,'card-comment',h.comment,{hid:h.id,page:h.page}); });
   S.links.forEach(l=>{ if(l.from===p.id&&l.reason){ const o=byId(l.to); add('Bağlantı · '+typeOf(l.type).name+' → '+(o?shortLabel(o):'?'),'link',l.reason,{lid:l.id}); } });
   return out;
 }
@@ -3178,7 +3430,7 @@ document.addEventListener('keydown',e=>{
   const tag=(e.target.tagName||'').toLowerCase(); if(['input','textarea','select'].includes(tag)||e.target.isContentEditable) return;
   if(!$('#view-map').hidden){ if(e.key==='+'||e.key==='=') zoomMap(1.25); if(e.key==='-') zoomMap(.8); if(e.key==='0') fitMap(); if(e.key==='Escape') clearSel(); }
 });
-['dlgPal','dlgAdd','dlgFolders','dlgLink','dlgData','dlgImp','dlgPrisma','dlgEdit','dlgMove'].forEach(id=>{ const d=$('#'+id); d.addEventListener('click',e=>{ if(e.target===d) d.close(); }); });
+['dlgPal','dlgAdd','dlgFolders','dlgLink','dlgData','dlgImp','dlgPrisma','dlgEdit','dlgMove','dlgSelAi','dlgObsidian'].forEach(id=>{ const d=$('#'+id); d.addEventListener('click',e=>{ if(e.target===d) d.close(); }); });
 
 /* ---------- Bağlantı diyaloğu ---------- */
 const LK={id:null,type:null};
@@ -3792,7 +4044,7 @@ function paperMd(p,names){
   const wl=id=>{ const n=names.get(id); return n?'[['+n+']]':'?'; };
   const subF=p.folder&&safeName(p.folder);
   const imgRel=subF?'../../Görseller/':'../Görseller/';
-  const cards=kind=>p.hl.filter(h=>h.kind===kind).sort((a,b)=>a.page-b.page||a.rects[0].y-b.rects[0].y).map(h=>{
+  const cards=kind=>p.hl.filter(h=>!isVisualOnly(h)&&h.kind===kind).sort((a,b)=>a.page-b.page||a.rects[0].y-b.rects[0].y).map(h=>{
     const pg=pageRef(p,h.page);
     if(h.type==='area') return '- ![Alan s.'+pg+']('+imgRel+h.id+'.jpg) (s.'+pg+')'+(h.comment?'\n  '+h.comment.replace(/\n/g,'\n  '):'');
     if(h.type==='pin') return '- Not (s.'+pg+'): '+(h.comment||'').replace(/\n/g,'\n  ');
@@ -3885,6 +4137,175 @@ if(DESK){
     if(VAULT.path){ if(await offerRestore()) return; scheduleVault(); }
     else if(!DESK.isWebFs&&!S.ui.vaultAsked){ S.ui.vaultAsked=true; save(); setTimeout(()=>{ openData(); },700); } })();
 }
+
+/* ---------- Tek Makale Obsidian'a Aktarma (Notlar + PDF + Görseller) ---------- */
+const OBS_FS={dir:null,pending:null,paperId:null};
+const obsWebFsSupported=()=>typeof window.showDirectoryPicker==='function';
+async function obsHdb(){ return new Promise((res,rej)=>{ const r=indexedDB.open('okuma-atlasi-fs',1); r.onupgradeneeded=()=>r.result.createObjectStore('h'); r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error); }); }
+async function obsHandlePut(v){ try{ const db=await obsHdb(); await new Promise(res=>{ const tx=db.transaction('h','readwrite'); v?tx.objectStore('h').put(v,'obsidian'):tx.objectStore('h').delete('obsidian'); tx.oncomplete=res; tx.onerror=res; }); db.close(); }catch(e){} }
+async function obsHandleGet(){ try{ const db=await obsHdb(); const v=await new Promise(res=>{ const q=db.transaction('h').objectStore('h').get('obsidian'); q.onsuccess=()=>res(q.result||null); q.onerror=()=>res(null); }); db.close(); return v; }catch(e){ return null; } }
+async function obsRefreshHandle(){
+  if(!obsWebFsSupported()) return;
+  if(!OBS_FS.dir&&!OBS_FS.pending){
+    const h=await obsHandleGet();
+    if(h){ try{ (await h.queryPermission({mode:'readwrite'}))==='granted'?(OBS_FS.dir=h):(OBS_FS.pending=h); }catch(e){ OBS_FS.pending=h; } }
+  }
+}
+async function obsWritePath(rootDir,rel,data){
+  const parts=String(rel||'').split('/').filter(Boolean), fn=parts.pop();
+  let d=rootDir; for(const seg of parts) d=await d.getDirectoryHandle(seg,{create:true});
+  const fh=await d.getFileHandle(fn,{create:true}); const w=await fh.createWritable(); await w.write(data); await w.close();
+}
+function singlePaperObsidianMd(p,base,opts){
+  const o=opts||{}, names=baseNames();
+  const wl=id=>{ const n=names.get(id); return n?'[['+n+']]':'?'; };
+  const notesStr=(p.notesV===3&&typeof p.notesHtml==='string')?htmlToMd(p.notesHtml):(p.notes||'');
+  const cardList=kind=>p.hl.filter(h=>!isVisualOnly(h)&&h.kind===kind).sort((a,b)=>a.page-b.page||a.rects[0].y-b.rects[0].y).map(h=>{
+    const pg=pageRef(p,h.page);
+    if(h.type==='area') return '- ![[Görseller/'+h.id+'.jpg]] (Alan · s.'+pg+')'+(h.comment?'\n  '+h.comment.replace(/\n/g,'\n  '):'');
+    if(h.type==='pin') return '- Not (s.'+pg+'): '+(h.comment||'').replace(/\n/g,'\n  ');
+    return '- “'+(h.text||'').replace(/\s+/g,' ')+'” (s.'+pg+')'+(h.comment?'\n  -> '+h.comment.replace(/\n/g,'\n  '):'');
+  }).join('\n');
+  const sec=(t,b)=>b&&String(b).trim()?'\n## '+t+'\n\n'+String(b).trim()+'\n':'';
+  const out=S.links.filter(l=>l.from===p.id), inn=S.links.filter(l=>l.to===p.id);
+  const lk=out.map(l=>'- '+typeOf(l.type).name+' -> '+wl(l.to)+': '+l.reason).concat(inn.map(l=>'- <- '+wl(l.from)+' ('+typeOf(l.type).name+'): '+l.reason)).join('\n');
+  const themes=S.themes.filter(t=>t.name!=='Benim çalışmamla ilişkisi'&&(p.themes||{})[t.id]&&String(p.themes[t.id]).trim()).map(t=>sec('Matris: '+t.name,p.themes[t.id])).join('');
+  const yontem=[p.method,p.sample,p.measures].filter(Boolean).join(' · ');
+  const doiClean=p.doi?String(p.doi).replace(/^https?:\/\/(dx\.)?doi\.org\//i,''):'';
+  const pdfLine=(o.withPdf&&p.hasPdf)?'\n![['+base+'.pdf]]\n':'';
+  let aiSumMd='';
+  if(p.aiSum){
+    const r=p.aiSum;
+    aiSumMd=sec('Yapay zekâ özeti',[r.ozet,r.amac?'**Amaç:** '+r.amac:'',r.desen?'**Desen:** '+r.desen:'',r.orneklem?'**Örneklem:** '+r.orneklem+(r.n?' (N = '+r.n+')':''):'',r.bulgular&&r.bulgular.length?'**Bulgular:**\n'+r.bulgular.map(x=>'- '+x.t+(x.s?' (s.'+pageRef(p,+x.s)+')':'')).join('\n'):''].filter(Boolean).join('\n\n'));
+  }
+  let aiQaMd='';
+  if(Array.isArray(p.aiQa)&&p.aiQa.length){
+    aiQaMd=sec('Makale Soru-Cevapları',p.aiQa.map(x=>'### '+x.q+'\n\n'+x.a).join('\n\n'));
+  }
+  let marksMd='';
+  if(o.withMarks){
+    const visMarks=p.hl.filter(h=>isVisualOnly(h)&&h.text).sort((a,b)=>a.page-b.page||(a.rects[0]?a.rects[0].y:0)-(b.rects[0]?b.rects[0].y:0));
+    if(visMarks.length){
+      const labelOf=h=>h.type==='underline'?'Kırmızı Altı Çizili':(MARK_KINDS.find(k=>k.id===h.kind)||{name:'Fosfor'}).name+' Fosfor';
+      marksMd=sec('Fosfor ve Altı Çizili İşaretler',visMarks.map(h=>'- **['+labelOf(h)+' · s.'+pageRef(p,h.page)+']** “'+h.text.replace(/\s+/g,' ')+'”').join('\n'));
+    }
+  }
+  return '---\nbaslik: '+yq(p.title)+'\nyazarlar: '+yq(p.authors)+'\nyil: '+yq(p.year)+'\ndergi: '+yq(p.journal)+'\ndoi: '+yq(doiClean)+'\nklasor: '+yq(p.folder||'')+'\ndurum: '+yq(p.status)+((o.withPdf&&p.hasPdf)?'\npdf: '+yq('[['+base+'.pdf]]'):'')+'\netiketler: ['+(p.tags||[]).map(yq).join(', ')+']\n---\n\n# '+(p.title||'Adsız makale')+'\n\n'+[p.authors,p.year,p.journal].filter(Boolean).join(' · ')+(doiClean?' · https://doi.org/'+doiClean:'')+'\n'+pdfLine
+    +sec('Ana bulgu',p.finding)
+    +(p.notesV===2||p.notesV===3?sec('Notlar',notesStr):sec('Özet',p.summary)+sec('Notlar',notesStr)+sec('Beni ne şaşırttı?',p.surprise)+sec('Araştırma sorusu',p.question))
+    +aiSumMd+aiQaMd+sec('Makale özeti (OpenAlex)',p.abstract)
+    +sec('Yöntem',yontem+(cardList('yontem')?'\n\n'+cardList('yontem'):''))
+    +sec('Bulgular',cardList('bulgu'))
+    +sec('Sınırlılıklar',[p.notesV===3?'':p.limits,cardList('sinir')].filter(Boolean).join('\n\n'))
+    +sec('Alıntılık cümleler',cardList('alinti'))
+    +sec('Sonra bak',cardList('sonra'))
+    +(p.notesV===3?'':sec('Benim çalışmamla ilişkisi',p.relation))
+    +marksMd+themes+sec('Bağlantılar',lk);
+}
+function obsSetStatus(msg,cls){ const el=$('#obsStatus'); if(!el) return; el.textContent=msg; el.className='obs-status'+(cls?' '+cls:''); }
+function updObsUi(p){
+  const fsBox=$('#obsFsBox'), writeBtn=$('#obsWriteBtn'), sup=obsWebFsSupported();
+  if(fsBox) fsBox.hidden=!sup;
+  if(writeBtn) writeBtn.hidden=!sup;
+  if(sup){
+    $('#obsVaultName').value=OBS_FS.dir?OBS_FS.dir.name:OBS_FS.pending?OBS_FS.pending.name+' (izin gerekli)':'';
+    $('#obsReconnRow').hidden=!OBS_FS.pending&&!OBS_FS.dir;
+    $('#obsReconnectVault').hidden=!OBS_FS.pending;
+    $('#obsForgetVault').hidden=!(OBS_FS.dir||OBS_FS.pending);
+  }
+  const names=baseNames(), base=names.get(p.id)||safeName(shortLabel(p))||('makale-'+p.id);
+  const wPdf=$('#obsWithPdf');
+  if(wPdf){ wPdf.disabled=!p.hasPdf; if(!p.hasPdf) wPdf.checked=false; else if(wPdf.dataset.pid!==p.id){ wPdf.checked=true; } wPdf.dataset.pid=p.id; }
+  $('#obsWithPdfLbl').classList.toggle('dis',!p.hasPdf);
+  const imgCount=new Set(p.hl.filter(h=>h.type==='area').map(h=>h.id).concat(noteImgIds(p.notesHtml))).size;
+  const noteText=(p.notesV===3&&typeof p.notesHtml==='string')?htmlToMd(p.notesHtml):(p.notes||'');
+  $('#obsSummary').innerHTML='<b>'+esc(p.title||'Adsız makale')+'</b>'
+    +'<div class="obs-meta"><code>'+esc(base)+'.md</code>'
+    +(p.hasPdf?'<code>'+esc(base)+'.pdf</code>':'<span>PDF yok</span>')
+    +(imgCount?'<span>'+imgCount+' görsel</span>':'')
+    +'<span>'+words(noteText)+' kelime not</span></div>';
+}
+async function openObsidianDlg(p){
+  if(!p) return;
+  OBS_FS.paperId=p.id;
+  const subEl=$('#obsSubDir');
+  if(subEl){ subEl.value='Makaleler'+(p.folder&&safeName(p.folder)?'/'+safeName(p.folder):''); }
+  obsSetStatus('Hazır: Yalnızca bu makalenin notu, görselleri ve PDF\'i aktarılır.');
+  await obsRefreshHandle();
+  updObsUi(p);
+  $('#dlgObsidian').showModal();
+}
+async function exportSingleToObsidian(){
+  const p=byId(OBS_FS.paperId)||P(); if(!p) return;
+  await obsRefreshHandle();
+  if(!OBS_FS.dir&&OBS_FS.pending){
+    try{ if((await OBS_FS.pending.requestPermission({mode:'readwrite'}))==='granted'){ OBS_FS.dir=OBS_FS.pending; OBS_FS.pending=null; } }catch(e){}
+  }
+  if(!OBS_FS.dir){
+    try{ OBS_FS.dir=await window.showDirectoryPicker({mode:'readwrite'}); OBS_FS.pending=null; await obsHandlePut(OBS_FS.dir); updObsUi(p); }
+    catch(e){ obsSetStatus('Vault klasörü seçilmedi. İstersen alttaki MD + PDF İndir ile indirebilirsin.','err'); return; }
+  }
+  const names=baseNames(), base=names.get(p.id)||safeName(shortLabel(p))||('makale-'+p.id);
+  const subClean=String($('#obsSubDir').value||'').split('/').map(safeName).filter(Boolean).join('/');
+  const prefix=subClean?subClean+'/':'';
+  const opts={withPdf:!!($('#obsWithPdf').checked&&p.hasPdf),withMarks:!!$('#obsWithMarks').checked};
+  const md=singlePaperObsidianMd(p,base,opts);
+  const btn=$('#obsWriteBtn'); btn.disabled=true; obsSetStatus('Dosyalar Vault\'a yazılıyor…');
+  try{
+    const written=[];
+    await obsWritePath(OBS_FS.dir,prefix+base+'.md',md);
+    written.push(prefix+base+'.md');
+    if(opts.withPdf){
+      const buf=await pdfGet(p.id);
+      if(buf){ await obsWritePath(OBS_FS.dir,prefix+base+'.pdf',buf); written.push(prefix+base+'.pdf'); }
+    }
+    const imgIds=[...new Set(p.hl.filter(h=>h.type==='area').map(h=>h.id).concat(noteImgIds(p.notesHtml)))];
+    for(const id of imgIds){
+      const u=await imgGet(id);
+      if(u){ const b=await (await fetch(u)).arrayBuffer(); await obsWritePath(OBS_FS.dir,prefix+'Görseller/'+id+'.jpg',b); written.push(prefix+'Görseller/'+id+'.jpg'); }
+    }
+    obsSetStatus('Aktarıldı ('+OBS_FS.dir.name+'): '+written.join(', '),'ok');
+    toast('Obsidian\'a aktarıldı: '+base);
+    if($('#obsOpenAfter').checked){
+      const uri='obsidian://open?vault='+encodeURIComponent(OBS_FS.dir.name)+'&file='+encodeURIComponent(prefix+base);
+      try{ window.open(uri,'_self'); }catch(e){}
+    }
+  }catch(e){
+    obsSetStatus('Aktarılamadı: '+((e&&e.message)||e),'err');
+  }finally{
+    btn.disabled=false;
+  }
+}
+$('#obsCloseBtn').onclick=()=>$('#dlgObsidian').close();
+$('#obsPickVault').onclick=async()=>{
+  try{ OBS_FS.dir=await window.showDirectoryPicker({mode:'readwrite'}); OBS_FS.pending=null; await obsHandlePut(OBS_FS.dir); const p=byId(OBS_FS.paperId)||P(); if(p) updObsUi(p); obsSetStatus('Vault seçildi: '+OBS_FS.dir.name,'ok'); }catch(e){}
+};
+$('#obsReconnectVault').onclick=async()=>{
+  if(!OBS_FS.pending) return;
+  try{ if((await OBS_FS.pending.requestPermission({mode:'readwrite'}))==='granted'){ OBS_FS.dir=OBS_FS.pending; OBS_FS.pending=null; const p=byId(OBS_FS.paperId)||P(); if(p) updObsUi(p); obsSetStatus('Vault izni yenilendi: '+OBS_FS.dir.name,'ok'); } }catch(e){ obsSetStatus('İzin yenilenemedi','err'); }
+};
+$('#obsForgetVault').onclick=async()=>{
+  OBS_FS.dir=null; OBS_FS.pending=null; await obsHandlePut(null);
+  const p=byId(OBS_FS.paperId)||P(); if(p) updObsUi(p);
+  obsSetStatus('Obsidian Vault klasör bağlantısı kaldırıldı.');
+};
+$('#obsWriteBtn').onclick=exportSingleToObsidian;
+$('#obsDlBtn').onclick=async()=>{
+  const p=byId(OBS_FS.paperId)||P(); if(!p) return;
+  const names=baseNames(), base=names.get(p.id)||safeName(shortLabel(p))||('makale-'+p.id);
+  const opts={withPdf:!!($('#obsWithPdf').checked&&p.hasPdf),withMarks:!!$('#obsWithMarks').checked};
+  const md=singlePaperObsidianMd(p,base,opts);
+  dlFile(base+'.md',md,'text/markdown;charset=utf-8');
+  if(opts.withPdf){ const buf=await pdfGet(p.id); if(buf) dlFile(base+'.pdf',buf,'application/pdf'); }
+  obsSetStatus('İndirildi: '+base+'.md'+(opts.withPdf?' ve '+base+'.pdf':''),'ok');
+};
+$('#obsCopyBtn').onclick=()=>{
+  const p=byId(OBS_FS.paperId)||P(); if(!p) return;
+  const names=baseNames(), base=names.get(p.id)||safeName(shortLabel(p))||('makale-'+p.id);
+  const opts={withPdf:!!($('#obsWithPdf').checked&&p.hasPdf),withMarks:!!$('#obsWithMarks').checked};
+  copy(singlePaperObsidianMd(p,base,opts),'Obsidian Markdown notu panoya kopyalandı');
+  obsSetStatus('Obsidian Markdown notu panoya kopyalandı.','ok');
+};
 
 /* ---------- Bulut eşitleme (Firebase: Google girişi + Firestore) ----------
    users/{uid}/papers/{id}, users/{uid}/vault/{id}, users/{uid}/meta/{atlas|vibe}; her belge {id, u, d (JSON metni) | del:true}.
